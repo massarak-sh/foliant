@@ -1,9 +1,11 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, shell } from 'electron'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { ProjectStore, PROJECT_EXT } from './storage/project'
 import { exists, readJson, writeJsonVerified } from './storage/atomic'
-import type { BinderFile, Manifest, RecentProject, RichDoc } from '../shared/types'
+import { BackupManager } from './backup/manager'
+import { GoogleDrive } from './backup/drive'
+import type { BackupSettings, BinderFile, Manifest, RecentProject, RichDoc } from '../shared/types'
 
 // Test hook: lets automated tests use a throwaway profile folder.
 if (process.env.FOLIANT_USER_DATA) app.setPath('userData', process.env.FOLIANT_USER_DATA)
@@ -11,6 +13,59 @@ if (process.env.FOLIANT_USER_DATA) app.setPath('userData', process.env.FOLIANT_U
 const stores = new Map<string, ProjectStore>()
 let win: BrowserWindow | null = null
 let quitting = false
+let backups: BackupManager
+
+// ---------- backups & Google Drive ----------
+
+const tokenFile = (): string => path.join(app.getPath('userData'), 'google-drive.token')
+
+/** The Google refresh token is encrypted with Windows' own per-user protection (DPAPI). */
+async function loadToken(): Promise<string | null> {
+  try {
+    const raw = await fs.readFile(tokenFile())
+    if (raw.subarray(0, 6).toString() === 'plain:') return raw.subarray(6).toString()
+    return safeStorage.decryptString(raw)
+  } catch {
+    return null
+  }
+}
+
+async function saveToken(t: string | null): Promise<void> {
+  if (t === null) {
+    await fs.rm(tokenFile(), { force: true })
+    return
+  }
+  const data = safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(t) : Buffer.from('plain:' + t)
+  await fs.writeFile(tokenFile(), data)
+}
+
+function setupBackups(): void {
+  const builtIn = {
+    clientId: import.meta.env.MAIN_VITE_GOOGLE_CLIENT_ID ?? '',
+    clientSecret: import.meta.env.MAIN_VITE_GOOGLE_CLIENT_SECRET ?? ''
+  }
+  // A client ID typed in Backup settings wins over one built into the installer.
+  const creds = (): { clientId: string; clientSecret: string } => {
+    const d = backups.cachedSettings()?.drive
+    return d?.clientId ? { clientId: d.clientId, clientSecret: d.clientSecret } : builtIn
+  }
+  const drive = new GoogleDrive(creds, {
+    fetch: (...a) => fetch(...a),
+    openExternal: (url) => shell.openExternal(url),
+    loadToken,
+    saveToken
+  })
+  backups = new BackupManager({
+    userData: app.getPath('userData'),
+    defaultFolder: process.env.FOLIANT_BACKUP_DIR || path.join(app.getPath('documents'), 'Foliant Backups'),
+    drive,
+    onStatus: (s) => win?.webContents.send('backup:status', s)
+  })
+  backups.hasBuiltInClient = !!builtIn.clientId
+  void backups.settings()
+  // Check once a minute whether an open project is due for a backup (and retry uploads).
+  setInterval(() => void backups.tick([...stores.values()]).catch(() => undefined), 60_000)
+}
 
 function store(p: string): ProjectStore {
   const s = stores.get(p)
@@ -134,8 +189,14 @@ async function shutdown(): Promise<void> {
     })
     win?.webContents.send('app:flush')
   })
-  // 2) Wait for every project's write queue to finish, then close cleanly.
-  for (const s of stores.values()) await s.close().catch(() => undefined)
+  // 2) Wait for every project's write queue, back each project up, then close cleanly.
+  for (const s of stores.values()) {
+    await s.flush().catch(() => undefined)
+    await backups.onClose(s).catch(() => undefined)
+    await s.close().catch(() => undefined)
+  }
+  // 3) Give Google Drive a few seconds; anything not uploaded yet goes up at the next start.
+  await Promise.race([backups.processUploads({ force: true }), new Promise((r) => setTimeout(r, 10_000))]).catch(() => undefined)
   stores.clear()
   quitting = true
   win.close()
@@ -206,8 +267,11 @@ function registerIpc(): void {
   handle('project:close', async (p: string) => {
     const s = stores.get(p)
     if (s) {
+      await s.flush()
+      await backups.onClose(s).catch(() => undefined)
       await s.close()
       stores.delete(p)
+      backups.forget(p)
     }
   })
 
@@ -220,6 +284,61 @@ function registerIpc(): void {
   handle('doc:save', (p: string, id: string, content: RichDoc, t?: number) => store(p).saveDoc(id, content, t))
   ipcMain.on('doc:stage', (_e, p: string, id: string, content: RichDoc, t: number) => {
     void stores.get(p)?.stage(id, content, t).catch(() => undefined)
+  })
+
+  // Backups
+  handle('backup:settings', () => backups.settings())
+  handle('backup:saveSettings', (s: BackupSettings) => backups.saveSettings(s))
+  handle('backup:status', () => backups.status())
+  handle('backup:now', async (p: string) => {
+    await store(p).flush()
+    return backups.backupProject(store(p), { reason: 'manual' })
+  })
+  handle('backup:list', (p: string) => backups.listBackups(store(p).manifest))
+  handle('backup:chooseFolder', async (current?: string) => {
+    const r = await dialog.showOpenDialog(win!, {
+      title: 'Choose where to keep backups',
+      defaultPath: current || (await backups.folder()),
+      properties: ['openDirectory', 'createDirectory']
+    })
+    return r.canceled ? null : r.filePaths[0]
+  })
+  handle('backup:openFolder', async () => {
+    const f = await backups.folder()
+    await fs.mkdir(f, { recursive: true })
+    return shell.openPath(f)
+  })
+  handle('backup:showFile', (file: string) => shell.showItemInFolder(file))
+  handle('backup:restore', async (zipPath: string, nextTo?: string) => {
+    const parent = nextTo ? path.dirname(nextTo) : defaultProjectsDir()
+    const dest = await backups.restore(zipPath, parent)
+    return openStore(dest)
+  })
+  handle('backup:restoreDialog', async () => {
+    const r = await dialog.showOpenDialog(win!, {
+      title: 'Open a Foliant backup',
+      defaultPath: await backups.folder(),
+      buttonLabel: 'Restore',
+      filters: [{ name: 'Foliant backups', extensions: ['zip'] }],
+      properties: ['openFile']
+    })
+    if (r.canceled || !r.filePaths[0]) return null
+    const dest = await backups.restore(r.filePaths[0], defaultProjectsDir())
+    return openStore(dest)
+  })
+  handle('drive:signIn', async () => {
+    await backups.settings()
+    return backups.signIn()
+  })
+  handle('drive:cancelSignIn', () => backups.cancelSignIn())
+  handle('drive:signOut', () => backups.signOut())
+  handle('drive:uploadNow', async () => {
+    await backups.tick([])
+    await backups.processUploads({ force: true })
+    return backups.status()
+  })
+  handle('app:openExternal', (url: string) => {
+    if (/^https:\/\//.test(url)) return shell.openExternal(url)
   })
 
   handle('snap:list', (p: string, id: string) => store(p).listSnapshots(id))
@@ -245,8 +364,11 @@ if (!app.requestSingleInstanceLock()) {
   })
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null)
+    setupBackups()
     registerIpc()
     await createWindow()
+    // Back up open projects shortly after start and send anything left over to Drive.
+    setTimeout(() => void backups.tick([...stores.values()]).catch(() => undefined), 20_000)
   })
   app.on('window-all-closed', () => app.quit())
 }

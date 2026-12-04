@@ -1,5 +1,9 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type {
+  BackupInfo,
+  BackupSettings,
+  BackupStatus,
+  DriveState,
   BinderFile,
   DocFile,
   Manifest,
@@ -43,6 +47,34 @@ const api = {
   deleteSnapshot: (p: string, id: string, snapId: string) => call<void>('snap:delete', p, id, snapId),
   restoreSnapshot: (p: string, id: string, snapId: string) =>
     call<{ doc: DocFile; result: SaveResult }>('snap:restore', p, id, snapId),
+
+  backupSettings: () => call<BackupSettings>('backup:settings'),
+  saveBackupSettings: (s: BackupSettings) => call<BackupSettings>('backup:saveSettings', s),
+  backupStatus: () => call<BackupStatus>('backup:status'),
+  backupNow: (p: string) =>
+    call<{ ok: true; skipped: false; backup: BackupInfo } | { ok: true; skipped: true; lastBackup?: string } | { ok: false; error: string }>(
+      'backup:now',
+      p
+    ),
+  listBackups: (p: string) => call<BackupInfo[]>('backup:list', p),
+  chooseBackupFolder: (current?: string) => call<string | null>('backup:chooseFolder', current),
+  openBackupFolder: () => call<string>('backup:openFolder'),
+  showBackupFile: (file: string) => call<void>('backup:showFile', file),
+  /** Unpacks a backup as a new project next to `nextTo` (a project path) and opens it. */
+  restoreBackup: (zipPath: string, nextTo?: string) => call<OpenedProject>('backup:restore', zipPath, nextTo),
+  restoreBackupDialog: () => call<OpenedProject | null>('backup:restoreDialog'),
+  driveSignIn: () => call<DriveState>('drive:signIn'),
+  driveCancelSignIn: () => call<void>('drive:cancelSignIn'),
+  driveSignOut: () => call<void>('drive:signOut'),
+  driveUploadNow: () => call<BackupStatus>('drive:uploadNow'),
+  openExternal: (url: string) => call<void>('app:openExternal', url),
+  onBackupStatus: (fn: (s: BackupStatus) => void) => {
+    const listener = (_e: unknown, s: BackupStatus): void => fn(s)
+    ipcRenderer.on('backup:status', listener)
+    return () => {
+      ipcRenderer.removeListener('backup:status', listener)
+    }
+  },
 
   /** Main asks us to push unsaved edits before the window closes. */
   onFlushRequest: (fn: () => Promise<void>) => {

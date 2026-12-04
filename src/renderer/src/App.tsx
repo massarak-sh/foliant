@@ -92,11 +92,13 @@ export function App(): React.JSX.Element {
             onCreate={(dir, title, author) => run(() => api().createProject(dir, title, author))}
             onOpenDialog={() => run(() => api().openProjectDialog())}
             onOpen={(p) => run(() => api().openProject(p))}
+            onRestoreDialog={() => run(() => api().restoreBackupDialog())}
+            onOpenProject={addProject}
           />
         )}
         {projects.map((p) => (
           <div key={p.path} className="project-host" style={{ display: active === p.path ? 'flex' : 'none' }}>
-            <ProjectView project={p} visible={active === p.path} onTitle={(t) => titleOf(p.path, t)} />
+            <ProjectView project={p} visible={active === p.path} onTitle={(t) => titleOf(p.path, t)} onOpenProject={addProject} />
           </div>
         ))}
       </div>

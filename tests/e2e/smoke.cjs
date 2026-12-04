@@ -10,6 +10,7 @@ const root = path.resolve(__dirname, '../..')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'foliant-e2e-'))
 const userData = path.join(tmp, 'profile')
 const projectsDir = path.join(tmp, 'projects')
+const backupDir = path.join(tmp, 'backups')
 const shots = process.env.SHOTS
 const electronBin = require(path.join(root, 'node_modules/electron'))
 
@@ -17,7 +18,7 @@ async function launch() {
   const app = await electron.launch({
     executablePath: electronBin,
     args: [root, '--no-sandbox'],
-    env: { ...process.env, FOLIANT_USER_DATA: userData, ELECTRON_RENDERER_URL: '' }
+    env: { ...process.env, FOLIANT_USER_DATA: userData, FOLIANT_BACKUP_DIR: backupDir, ELECTRON_RENDERER_URL: '' }
   })
   const page = await app.firstWindow()
   page.on('pageerror', (e) => console.error('PAGE ERROR', e))
@@ -166,6 +167,26 @@ async function waitSaved(page) {
   await shot(page, '4-settings')
   await page.click('text=Cancel')
 
+  step('backups: back up now, then restore a backup as a separate copy')
+  await page.click('[data-testid=backup-indicator]')
+  await page.waitForSelector('[data-testid=backup-dialog]')
+  await page.click('[data-testid=backup-now]')
+  await page.waitForSelector('[data-testid=backup-list] li')
+  const zips = fs.readdirSync(path.join(backupDir, 'The Long Winter')).filter((f) => f.endsWith('.zip'))
+  assert.equal(zips.length, 1, 'one backup zip was written')
+  await page.click('[data-testid=drive-enabled]')
+  await page.waitForSelector('[data-testid=drive-client-id]')
+  await shot(page, '7-backups')
+  await page.click('[data-testid=drive-enabled]')
+  await page.click('[data-testid=backup-restore]')
+  await page.click('[data-testid=confirm-backup-restore]')
+  await page.waitForSelector('.tab-title >> text=/restored/')
+  const restored = fs.readdirSync(projectsDir).find((f) => f.includes('restored'))
+  assert.ok(restored && fs.existsSync(path.join(projectsDir, restored, 'foliant.json')), 'restored copy is a project folder')
+  await page.click('.tab.active .tab-close')
+  await page.waitForFunction(() => document.querySelectorAll('.tab-title').length === 1)
+  await page.click('.tab-title >> text=The Long Winter')
+
   step('close the window right after typing: the last words must be saved')
   await page.click('[data-testid="binder-Scene 1"]')
   await page.click('[data-testid=editor]')
@@ -175,10 +196,12 @@ async function waitSaved(page) {
   await app.waitForEvent('close', { timeout: 15000 })
   let d1 = fs.readFileSync(path.join(projectPath, 'docs', scene1 + '.json'), 'utf8')
   assert.ok(d1.includes('LASTWORDS'), 'text typed just before closing was saved')
+  const zipsAfter = fs.readdirSync(path.join(backupDir, 'The Long Winter')).filter((f) => f.endsWith('.zip'))
+  assert.equal(zipsAfter.length, 2, 'closing Foliant made a fresh backup of the changed project')
 
   step('reopen from the recent list')
   ;({ app, page } = await launch())
-  await page.click('text=The Long Winter')
+  await page.click('.recent-title >> text="The Long Winter"')
   await page.waitForSelector('[data-testid=editor]')
   await page.waitForFunction(() => document.querySelector('[data-testid=editor]').textContent.includes('LASTWORDS'))
   await shot(page, '2-reopened')
@@ -192,7 +215,7 @@ async function waitSaved(page) {
   process.kill(pid, 'SIGKILL')
   await new Promise((r) => setTimeout(r, 800))
   ;({ app, page } = await launch())
-  await page.click('text=The Long Winter')
+  await page.click('.recent-title >> text="The Long Winter"')
   await page.waitForSelector('[data-testid=editor]')
   await page.waitForSelector('[data-testid=recovered-banner]', { timeout: 10000 })
   d1 = fs.readFileSync(path.join(projectPath, 'docs', scene1 + '.json'), 'utf8')

@@ -2,14 +2,17 @@ import { createHash, randomBytes } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 
-export function sha256(data: string): string {
-  return createHash('sha256').update(data, 'utf8').digest('hex')
+export function sha256(data: string | Uint8Array): string {
+  const h = createHash('sha256')
+  if (typeof data === 'string') h.update(data, 'utf8')
+  else h.update(data)
+  return h.digest('hex')
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
 /** Retry an fs operation that Windows sometimes refuses briefly (antivirus, indexer, sync tools). */
-async function retry<T>(fn: () => Promise<T>, tries = 8): Promise<T> {
+export async function retry<T>(fn: () => Promise<T>, tries = 8): Promise<T> {
   let lastErr: unknown
   for (let i = 0; i < tries; i++) {
     try {
@@ -49,7 +52,7 @@ export class VerifyError extends Error {}
  *  4. read the target back and compare checksums again
  * If anything fails the original file is untouched and an error is thrown.
  */
-export async function writeFileVerified(file: string, data: string): Promise<void> {
+export async function writeFileVerified(file: string, data: string | Uint8Array): Promise<void> {
   const dir = path.dirname(file)
   await fs.mkdir(dir, { recursive: true })
   const expected = sha256(data)
@@ -57,12 +60,12 @@ export async function writeFileVerified(file: string, data: string): Promise<voi
   try {
     const h = await fs.open(tmp, 'w')
     try {
-      await h.writeFile(data, 'utf8')
+      await h.writeFile(data)
       await h.sync()
     } finally {
       await h.close()
     }
-    const check = await fs.readFile(tmp, 'utf8')
+    const check = await fs.readFile(tmp)
     if (sha256(check) !== expected) throw new VerifyError(`Verification failed while writing ${file}`)
     await retry(() => fs.rename(tmp, file))
   } catch (err) {
@@ -70,7 +73,7 @@ export async function writeFileVerified(file: string, data: string): Promise<voi
     throw err
   }
   await fsyncDir(dir)
-  const final = await retry(() => fs.readFile(file, 'utf8'))
+  const final = await retry(() => fs.readFile(file))
   if (sha256(final) !== expected) throw new VerifyError(`Verification failed after saving ${file}`)
 }
 

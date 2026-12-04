@@ -235,6 +235,11 @@ export class ProjectStore {
     return this.enqueue(async () => undefined)
   }
 
+  /** Run `fn` while no other write can happen (used to copy the project for a backup). */
+  exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    return this.enqueue(fn)
+  }
+
   // ---------- core write path ----------
 
   private enqueue<T>(fn: () => Promise<T>): Promise<T> {

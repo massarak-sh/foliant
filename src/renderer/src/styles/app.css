@@ -296,3 +296,22 @@ select.block { width: 100%; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: rgb(0 0 0 / 18%); border-radius: 6px; border: 3px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-thumb:hover { background-color: rgb(0 0 0 / 30%); }
+
+/* ---------- backups ---------- */
+.modal.settings label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; font-size: 13px; color: var(--ink); }
+.modal.settings label.check input { width: auto; margin: 0; }
+.modal.backups label.inline input { width: 64px; }
+.backup-list { list-style: none; margin: 0; padding: 0; max-height: 210px; overflow: auto; border-radius: 10px; background: var(--sidebar); }
+.backup-list li { display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 12px; border-bottom: 1px solid var(--line-2); }
+.backup-list li:last-child { border-bottom: 0; }
+.drive-mark { width: 52px; color: var(--ok); }
+.drive-status { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.ok-text { color: var(--ok); display: inline-flex; align-items: center; gap: 5px; font-weight: 500; }
+.err-text { color: var(--err); }
+.drive-status .err-text { display: inline-flex; align-items: center; gap: 5px; }
+.setup-box { display: grid; gap: 10px; padding: 12px; border-radius: 10px; background: var(--sidebar); }
+.setup-box a { color: var(--accent); }
+.backup-ind { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; padding: 2px 6px; border-radius: 6px; font: inherit; color: var(--ink-2); cursor: pointer; }
+.backup-ind:hover { background: var(--hover); }
+.backup-ind.warn { color: var(--err); }
+.welcome-footer { display: flex; gap: 6px; margin-top: 36px; padding-left: 4px; }
