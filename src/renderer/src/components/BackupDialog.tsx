@@ -27,12 +27,14 @@ export function BackupDialog({ projectPath, projectTitle, onClose, onRestored }:
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState<BackupInfo | null>(null)
   const [showSetup, setShowSetup] = useState(false)
+  const [gdrive, setGdrive] = useState<string | null>(null)
 
   const reloadList = async (): Promise<void> => {
     if (projectPath) setList(await api().listBackups(projectPath).catch(() => []))
   }
   useEffect(() => {
     void api().backupSettings().then(setS)
+    void api().findGoogleDriveFolder().then(setGdrive).catch(() => undefined)
     void reloadList()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectPath])
@@ -183,7 +185,30 @@ export function BackupDialog({ projectPath, projectTitle, onClose, onRestored }:
               </button>
             </div>
           </label>
-          <p className="hint">Tip: a folder on another drive or a USB stick protects you if this disk fails.</p>
+          {gdrive && !(status?.folder ?? '').toLowerCase().startsWith(gdrive.slice(0, gdrive.lastIndexOf('Foliant Backups')).toLowerCase()) && (
+            <div className="setup-box row">
+              <span className="grow hint">
+                Google Drive for desktop is installed. Keep backups in your Drive folder and Google copies every new one to the cloud by itself, with no sign-ins in Foliant.
+              </span>
+              <button className="btn small primary" onClick={() => void commit({ ...s, folder: gdrive })} data-testid="use-gdrive-folder" title={gdrive}>
+                Use my Google Drive folder
+              </button>
+            </div>
+          )}
+          {gdrive && (status?.folder ?? '').toLowerCase().startsWith(gdrive.slice(0, gdrive.lastIndexOf('Foliant Backups')).toLowerCase()) && (
+            <p className="hint ok-text">
+              <Icon name="check" size={13} /> Backups are in your Google Drive folder, so Google uploads them automatically.
+            </p>
+          )}
+          {!gdrive && (
+            <p className="hint">
+              Tip: to get backups into Google Drive automatically, install{' '}
+              <a href="#" onClick={(e) => { e.preventDefault(); void api().openExternal('https://www.google.com/drive/download/') }}>
+                Google Drive for desktop
+              </a>{' '}
+              and choose a folder inside your Drive here. A folder on another disk or a USB stick also protects you if this disk fails.
+            </p>
+          )}
           <label className="inline">
             Keep the last{' '}
             <input type="number" min="1" value={s.keepLast} onChange={(e) => setS({ ...s, keepLast: num(e.target.value) })} onBlur={() => void commit(s)} />{' '}
@@ -194,11 +219,14 @@ export function BackupDialog({ projectPath, projectTitle, onClose, onRestored }:
         </section>
 
         <section>
-          <h4>Google Drive</h4>
+          <h4>Upload straight to Google Drive (advanced)</h4>
           <label className="check">
             <input type="checkbox" checked={s.drive.enabled} onChange={(e) => void commit(setDrive({ enabled: e.target.checked }))} data-testid="drive-enabled" />
-            Upload every new backup to my Google Drive
+            Upload every new backup through Google's API
           </label>
+          {!s.drive.enabled && (
+            <p className="hint">Only needed without Google Drive for desktop. It needs a one-time setup in your Google account, and Google may ask you to sign in again every 7 days.</p>
+          )}
           {s.drive.enabled && (
             <>
               <div className="drive-status" data-testid="drive-status">

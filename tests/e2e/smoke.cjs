@@ -11,6 +11,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'foliant-e2e-'))
 const userData = path.join(tmp, 'profile')
 const projectsDir = path.join(tmp, 'projects')
 const backupDir = path.join(tmp, 'backups')
+const fakeHome = path.join(tmp, 'home')
+fs.mkdirSync(path.join(fakeHome, 'My Drive'), { recursive: true }) // pretend Google Drive for desktop is installed
 const shots = process.env.SHOTS
 const electronBin = require(path.join(root, 'node_modules/electron'))
 
@@ -18,7 +20,7 @@ async function launch() {
   const app = await electron.launch({
     executablePath: electronBin,
     args: [root, '--no-sandbox'],
-    env: { ...process.env, FOLIANT_USER_DATA: userData, FOLIANT_BACKUP_DIR: backupDir, ELECTRON_RENDERER_URL: '' }
+    env: { ...process.env, FOLIANT_USER_DATA: userData, FOLIANT_BACKUP_DIR: backupDir, HOME: fakeHome, ELECTRON_RENDERER_URL: '' }
   })
   const page = await app.firstWindow()
   page.on('pageerror', (e) => console.error('PAGE ERROR', e))
@@ -174,15 +176,21 @@ async function waitSaved(page) {
   await page.waitForSelector('[data-testid=backup-list] li')
   const zips = fs.readdirSync(path.join(backupDir, 'The Long Winter')).filter((f) => f.endsWith('.zip'))
   assert.equal(zips.length, 1, 'one backup zip was written')
+  await page.waitForSelector('[data-testid=use-gdrive-folder]')
+  await shot(page, '7-backups')
   await page.click('[data-testid=drive-enabled]')
   await page.waitForSelector('[data-testid=drive-client-id]')
-  await shot(page, '7-backups')
   await page.click('[data-testid=drive-enabled]')
   await page.click('[data-testid=backup-restore]')
   await page.click('[data-testid=confirm-backup-restore]')
   await page.waitForSelector('.tab-title >> text=/restored/')
   const restored = fs.readdirSync(projectsDir).find((f) => f.includes('restored'))
   assert.ok(restored && fs.existsSync(path.join(projectsDir, restored, 'foliant.json')), 'restored copy is a project folder')
+  // Switch the backup folder to the Google Drive folder and back up there.
+  await page.click('[data-testid=backup-indicator] >> visible=true')
+  await page.click('[data-testid=use-gdrive-folder]')
+  await page.waitForSelector('text=Backups are in your Google Drive folder')
+  await page.click('[data-testid=backup-done]')
   await page.click('.tab.active .tab-close')
   await page.waitForFunction(() => document.querySelectorAll('.tab-title').length === 1)
   await page.click('.tab-title >> text=The Long Winter')
@@ -196,8 +204,8 @@ async function waitSaved(page) {
   await app.waitForEvent('close', { timeout: 15000 })
   let d1 = fs.readFileSync(path.join(projectPath, 'docs', scene1 + '.json'), 'utf8')
   assert.ok(d1.includes('LASTWORDS'), 'text typed just before closing was saved')
-  const zipsAfter = fs.readdirSync(path.join(backupDir, 'The Long Winter')).filter((f) => f.endsWith('.zip'))
-  assert.equal(zipsAfter.length, 2, 'closing Foliant made a fresh backup of the changed project')
+  const zipsAfter = fs.readdirSync(path.join(fakeHome, 'My Drive', 'Foliant Backups', 'The Long Winter')).filter((f) => f.endsWith('.zip'))
+  assert.equal(zipsAfter.length, 1, 'closing Foliant made a fresh backup in the Google Drive folder')
 
   step('reopen from the recent list')
   ;({ app, page } = await launch())

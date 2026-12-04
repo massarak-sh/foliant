@@ -122,7 +122,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
 
   const onSaved = useCallback((r: SaveResult, docId: string) => {
     setToday(r.today)
-    setSession((s) => ({ added: s.added + r.added, removed: s.removed + r.removed }))
+    setSession(r.session)
     setCounts((c) => ({ ...c, [docId]: { words: r.words, chars: r.chars } }))
   }, [])
 

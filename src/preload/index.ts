@@ -59,6 +59,8 @@ const api = {
   listBackups: (p: string) => call<BackupInfo[]>('backup:list', p),
   chooseBackupFolder: (current?: string) => call<string | null>('backup:chooseFolder', current),
   openBackupFolder: () => call<string>('backup:openFolder'),
+  /** The backup folder inside Google Drive for desktop, if it is installed. */
+  findGoogleDriveFolder: () => call<string | null>('backup:findGoogleDrive'),
   showBackupFile: (file: string) => call<void>('backup:showFile', file),
   /** Unpacks a backup as a new project next to `nextTo` (a project path) and opens it. */
   restoreBackup: (zipPath: string, nextTo?: string) => call<OpenedProject>('backup:restore', zipPath, nextTo),

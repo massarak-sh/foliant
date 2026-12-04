@@ -49,7 +49,7 @@ You only need this if you want to run the newest unreleased code.
 - **Right sidebar**: switch between **Snapshots** and **Reference** at its top; the small panel icon hides or shows it.
 - **Snapshots**: **Ctrl+5** or the **Snapshot** button saves a copy of the current scene. In the **Snapshots** panel you can **Compare** a snapshot with the current text (added words in green, removed in red, or side by side), **Restore** it, rename it or delete it. Restoring always takes a snapshot of the current text first, so nothing is ever lost.
 - **Quick reference**: right-click any scene → **Open as quick reference** to keep it visible on the right while you write another.
-- **Counts** (bottom bar): words and characters in this scene, the whole manuscript, and **Today: +added −removed (net)** plus **This session**. Daily totals are saved in the project, ready for the history charts coming later. You can set a daily goal in settings.
+- **Counts** (bottom bar): words and characters in this scene, the whole manuscript, and **Today: +added −removed (net)** plus **This session**. Each scene is compared with how it was at the start of the day (or session), so typos you fix, half-typed words caught by an autosave, or a sentence you write and delete again don't count as cut words. Replacing a word counts as one removed and one added. Daily totals are saved in the project, ready for the history charts coming later. You can set a daily goal in settings.
 - **Ctrl+S** isn't needed, but it works: it confirms everything is saved.
 
 ## How saving works (why you won't lose text)
@@ -79,9 +79,13 @@ Click **Backups** in the bottom bar of a project (or **Backups & Google Drive…
 - **Restoring** never overwrites anything: **Restore…** next to a backup makes a *separate copy* of the project as it was then (called “… (restored 4 Dec 2026)”) and opens it in a new tab, so you can compare and copy back what you need. **Restore from a backup…** on the Home tab does the same for any backup zip, for example one downloaded from Google Drive.
 - A backup zip is just a zipped project folder. Even without Foliant, you can unzip it and read the text.
 
-### Google Drive
+### Google Drive, the easy way: Drive for desktop
 
-Tick **Upload every new backup to my Google Drive** in the Backups window and connect your Google account. From then on, every new backup is also uploaded to a folder called **Foliant Backups** in your Drive (one subfolder per project). Foliant talks to Google directly. The Google Drive app is not needed.
+If **Google Drive for desktop** is installed (<https://www.google.com/drive/download/>), the Backups window offers **Use my Google Drive folder**. Backups are then written to `G:\My Drive\Foliant Backups` (or wherever your Drive folder is), and Google copies each new one to the cloud by itself. There's nothing to set up in Google and no sign-ins in Foliant. Each zip appears in the folder in one step, already complete and checked, so Drive never uploads a half-written backup.
+
+### Google Drive, the advanced way: direct upload
+
+Without Drive for desktop, Foliant can upload through Google's API. Tick **Upload every new backup through Google's API** in the Backups window and connect your Google account. From then on, every new backup is also uploaded to a folder called **Foliant Backups** in your Drive (one subfolder per project). Foliant talks to Google directly. The Google Drive app is not needed.
 
 - Foliant asks Google only for permission to **see and change the files Foliant itself created**. It can't see anything else in your Drive.
 - Each upload is checked: Google's checksum of the uploaded file must match the one on your computer.

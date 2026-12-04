@@ -148,6 +148,13 @@ export interface DayStats {
   removed: number
   /** Project manuscript total at the last save of the day. */
   total: number
+  /**
+   * Per scene: [added, removed] comparing the text as it was at the start of the day with now.
+   * Kept only for the current day (dropped once the day is over).
+   */
+  docs?: Record<string, [number, number]>
+  /** Counts made before per-scene tracking existed (older Foliant versions), kept as they were. */
+  carried?: { added: number; removed: number }
 }
 
 export interface StatsFile {
@@ -178,6 +185,8 @@ export interface SaveResult {
   added: number
   removed: number
   today: DayStats
+  /** Words added/removed since the project was opened (text at opening compared with now). */
+  session: { added: number; removed: number }
 }
 
 export interface RecentProject {

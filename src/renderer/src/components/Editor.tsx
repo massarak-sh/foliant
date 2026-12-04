@@ -92,7 +92,7 @@ export function Editor(props: Props): React.JSX.Element {
       try {
         result = await api().saveDoc(projectPath, docId, content, t)
       } catch (e) {
-        result = { ok: false, error: cleanError(e), words: 0, chars: 0, added: 0, removed: 0, today: { added: 0, removed: 0, total: 0 } }
+        result = { ok: false, error: cleanError(e), words: 0, chars: 0, added: 0, removed: 0, today: { added: 0, removed: 0, total: 0 }, session: { added: 0, removed: 0 } }
       }
       if (result.ok) {
         cb.current.onSaved(result, docId)

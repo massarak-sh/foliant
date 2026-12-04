@@ -24,6 +24,7 @@ const JOURNAL = '.journal/journal.log'
 const JOURNAL_COMPACT_BYTES = 2 * 1024 * 1024
 const BACKUP_EVERY_MS = 10 * 60 * 1000
 const BACKUPS_KEPT = 30
+const DAY_BASE = 'stats/day-start.json'
 
 interface JournalEntry {
   t: string
@@ -61,6 +62,10 @@ export class ProjectStore {
   private counts: Record<string, { words: number; chars: number }> = {}
   private queue: Promise<unknown> = Promise.resolve()
   private lastBackup = new Map<string, number>()
+  /** Text of each scene as it was when first changed today / in this session (for honest counts). */
+  private dayBase: { day: string; texts: Record<string, string> } = { day: '', texts: {} }
+  private sessionBase = new Map<string, string>()
+  private sessionDelta = new Map<string, { added: number; removed: number }>()
   recovered: string[] = []
 
   private constructor(root: string) {
@@ -137,6 +142,11 @@ export class ProjectStore {
     store.stats = (await exists(path.join(root, 'stats/days.json')))
       ? await store.readWithFallback<StatsFile>('stats/days.json')
       : { formatVersion: FORMAT_VERSION, days: {} }
+    try {
+      store.dayBase = await readJson<{ day: string; texts: Record<string, string> }>(store.abs(DAY_BASE))
+    } catch {
+      /* none yet */
+    }
     for (const it of allItems(store.binder)) {
       const doc = await store.loadDoc(it.id)
       const text = docToText(doc.content)
@@ -401,9 +411,9 @@ export class ProjectStore {
       const delta = wordDelta(before, after)
       try {
         const doc = await this.writeDoc(id, content)
-        const today = await this.recordStats(id, delta)
+        const today = await this.recordStats(id, before, after)
         if (t !== undefined) void this.clearStaged(id, t)
-        return { ok: true, savedAt: doc.modified, words: doc.words, chars: doc.chars, ...delta, today }
+        return { ok: true, savedAt: doc.modified, words: doc.words, chars: doc.chars, ...delta, today, session: this.sessionTotals() }
       } catch (err) {
         return {
           ok: false,
@@ -412,14 +422,18 @@ export class ProjectStore {
           chars: countChars(after),
           added: 0,
           removed: 0,
-          today: this.today()
+          today: this.today(),
+          session: this.sessionTotals()
         }
       }
     })
   }
 
   private today(): DayStats {
-    return this.stats.days[dayKey()] ?? { added: 0, removed: 0, total: this.manuscriptTotal() }
+    const d = this.stats.days[dayKey()]
+    if (!d) return { added: 0, removed: 0, total: this.manuscriptTotal() }
+    const { docs: _d, ...out } = d
+    return out
   }
 
   private manuscriptTotal(): number {
@@ -433,17 +447,56 @@ export class ProjectStore {
     return false
   }
 
-  private async recordStats(id: string, delta: { added: number; removed: number }): Promise<DayStats> {
+  private sessionTotals(): { added: number; removed: number } {
+    let added = 0
+    let removed = 0
+    for (const d of this.sessionDelta.values()) {
+      added += d.added
+      removed += d.removed
+    }
+    return { added, removed }
+  }
+
+  /**
+   * Today's words added / removed. Each scene's text is compared as a whole with how it was at its
+   * first change of the day, so autosaving in the middle of a word, retyping, or writing a sentence
+   * and deleting it again does not inflate the numbers. The same goes for the session counter.
+   */
+  private async recordStats(id: string, before: string, after: string): Promise<DayStats> {
     const key = dayKey()
-    const day = this.stats.days[key] ?? { added: 0, removed: 0, total: 0 }
+    if (this.dayBase.day !== key) {
+      this.dayBase = { day: key, texts: {} }
+      // Per-scene details are only needed for the current day.
+      for (const [k, d] of Object.entries(this.stats.days)) if (k !== key) delete d.docs
+    }
+    if (!(id in this.dayBase.texts)) {
+      this.dayBase.texts[id] = before
+      await this.commitJson(DAY_BASE, this.dayBase)
+    }
+    if (!this.sessionBase.has(id)) this.sessionBase.set(id, before)
+
+    const day = this.stats.days[key] ?? { added: 0, removed: 0, total: 0, docs: {} }
+    if (!day.docs) {
+      // Today was started by an older version that counted differently: keep its numbers as they were.
+      day.carried = { added: day.added, removed: day.removed }
+      day.docs = {}
+    }
     if (!this.isTrashed(id)) {
-      day.added += delta.added
-      day.removed += delta.removed
+      const d = wordDelta(this.dayBase.texts[id], after)
+      day.docs[id] = [d.added, d.removed]
+      this.sessionDelta.set(id, wordDelta(this.sessionBase.get(id)!, after))
+    }
+    day.added = day.carried?.added ?? 0
+    day.removed = day.carried?.removed ?? 0
+    for (const [a, r] of Object.values(day.docs)) {
+      day.added += a
+      day.removed += r
     }
     day.total = this.manuscriptTotal()
     this.stats.days[key] = day
     await this.commitJson('stats/days.json', this.stats)
-    return { ...day }
+    const { docs: _d, ...out } = day
+    return out
   }
 
   // ---------- binder & manifest ----------

@@ -39,6 +39,33 @@ async function saveToken(t: string | null): Promise<void> {
   await fs.writeFile(tokenFile(), data)
 }
 
+/** Names "My Drive" gets in Google Drive for desktop, in the languages most likely to be met. */
+const MY_DRIVE_NAMES = ['My Drive', 'Mój dysk', 'Meine Ablage', 'Mon Drive', 'Mi unidad', 'Il mio Drive', 'Мой диск', 'Мій диск', 'Můj disk', 'Mijn Drive', 'Meu Drive']
+
+/** Finds the Google Drive for desktop folder (usually G:\My Drive), or null if it isn't installed. */
+async function findGoogleDriveFolder(): Promise<string | null> {
+  const home = app.getPath('home')
+  const roots: string[] = []
+  if (process.platform === 'win32') {
+    for (const l of 'GHIJKLMNOPQRSTUVWXYZDEF') roots.push(`${l}:\\`)
+  }
+  roots.push(home, path.join(home, 'Google Drive'))
+  for (const r of roots) {
+    for (const n of MY_DRIVE_NAMES) {
+      const p = path.join(r, n)
+      try {
+        if ((await fs.stat(p)).isDirectory()) return path.join(p, 'Foliant Backups')
+      } catch {
+        /* not here */
+      }
+    }
+  }
+  // Old "Backup and Sync" app: a plain "Google Drive" folder in the user's folder.
+  const old = path.join(home, 'Google Drive')
+  if (await exists(old)) return path.join(old, 'Foliant Backups')
+  return null
+}
+
 function setupBackups(): void {
   const builtIn = {
     clientId: import.meta.env.MAIN_VITE_GOOGLE_CLIENT_ID ?? '',
@@ -308,6 +335,7 @@ function registerIpc(): void {
     await fs.mkdir(f, { recursive: true })
     return shell.openPath(f)
   })
+  handle('backup:findGoogleDrive', () => findGoogleDriveFolder())
   handle('backup:showFile', (file: string) => shell.showItemInFolder(file))
   handle('backup:restore', async (zipPath: string, nextTo?: string) => {
     const parent = nextTo ? path.dirname(nextTo) : defaultProjectsDir()

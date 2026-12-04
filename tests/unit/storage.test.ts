@@ -59,7 +59,40 @@ describe('ProjectStore', () => {
     const r = await s.saveDoc(id, para('one three four five six'))
     expect(r.added).toBe(2)
     expect(r.removed).toBe(1)
-    expect(r.today).toMatchObject({ added: 6, removed: 1, total: 5 })
+    // For the day, the scene is compared with how it was this morning (empty): 5 words added.
+    expect(r.today).toMatchObject({ added: 5, removed: 0, total: 5 })
+  })
+
+  it('does not count autosaves in the middle of a word as cut words', async () => {
+    const s = await ProjectStore.create(dir, 'Book')
+    const id = s.binder.manuscript[0].children[0].id
+    await s.saveDoc(id, para('Old text stays here.'))
+    // Pretend it is a new session on a new day: reopen, then type a sentence with saves mid-word.
+    await s.close()
+    const again = await ProjectStore.open(s.root)
+    let r
+    for (const t of ['Old text stays here. The', 'Old text stays here. The win', 'Old text stays here. The wind ble', 'Old text stays here. The wind blew.']) {
+      r = await again.saveDoc(id, para(t))
+    }
+    expect(r!.session).toEqual({ added: 3, removed: 0 })
+    // Writing a word and deleting it again leaves nothing behind.
+    await again.saveDoc(id, para('Old text stays here. The wind blew. Oops'))
+    r = await again.saveDoc(id, para('Old text stays here. The wind blew.'))
+    expect(r.session).toEqual({ added: 3, removed: 0 })
+    // Rewording counts the replaced words.
+    r = await again.saveDoc(id, para('Old text remains here. The wind blew.'))
+    expect(r.session).toEqual({ added: 4, removed: 1 })
+    // For the day the scene started empty, so everything is simply added.
+    expect(r.today).toMatchObject({ added: 7, removed: 0 })
+  })
+
+  it('keeps counts made by an older version for today', async () => {
+    const s = await ProjectStore.create(dir, 'Book')
+    const id = s.binder.manuscript[0].children[0].id
+    const key = (await import('../../src/shared/text')).dayKey()
+    s.stats.days[key] = { added: 100, removed: 40, total: 60 }
+    const r = await s.saveDoc(id, para('two words'))
+    expect(r.today).toMatchObject({ added: 102, removed: 40 })
   })
 
   it('recovers an edit that was journaled but never reached its file (crash)', async () => {
