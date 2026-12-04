@@ -17,9 +17,10 @@ interface Props {
   path: string
   onClose: () => void
   onSave: (m: Manifest) => Promise<void>
+  onBackups: () => void
 }
 
-export function SettingsDialog({ manifest, path, onClose, onSave }: Props): React.JSX.Element {
+export function SettingsDialog({ manifest, path, onClose, onSave, onBackups }: Props): React.JSX.Element {
   const [m, setM] = useState<Manifest>(structuredClone(manifest))
   const t = m.settings.text
   const p = m.settings.page
@@ -154,6 +155,16 @@ export function SettingsDialog({ manifest, path, onClose, onSave }: Props): Reac
             />{' '}
             words a day <span className="muted">(0 = no goal)</span>
           </label>
+        </section>
+
+        <section>
+          <h4>Backups</h4>
+          <div className="row">
+            <span className="grow hint">Automatic backups, the backup folder, Google Drive, and restoring an older version.</span>
+            <button type="button" className="btn small" onClick={onBackups} data-testid="settings-backups">
+              Backup settings…
+            </button>
+          </div>
         </section>
 
         <div className="row between">

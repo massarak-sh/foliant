@@ -228,6 +228,9 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
               <Icon name="sidebar" />
             </button>
           )}
+          <button className="tool wide" onClick={() => setBackupsOpen(true)} title="Backups and Google Drive" data-testid="open-backups">
+            <Icon name="backup" /> Backups
+          </button>
           <button className="tool" onClick={() => setSettingsOpen(true)} title="Project settings: text style, page, goal" data-testid="open-settings">
             <Icon name="settings" />
           </button>
@@ -314,7 +317,18 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
           )}
         </aside>
       )}
-      {settingsOpen && <SettingsDialog manifest={manifest} path={path} onClose={() => setSettingsOpen(false)} onSave={saveSettings} />}
+      {settingsOpen && (
+        <SettingsDialog
+          manifest={manifest}
+          path={path}
+          onClose={() => setSettingsOpen(false)}
+          onSave={saveSettings}
+          onBackups={() => {
+            setSettingsOpen(false)
+            setBackupsOpen(true)
+          }}
+        />
+      )}
       {backupsOpen && (
         <BackupDialog projectPath={path} projectTitle={manifest.title} onClose={() => setBackupsOpen(false)} onRestored={onOpenProject} />
       )}

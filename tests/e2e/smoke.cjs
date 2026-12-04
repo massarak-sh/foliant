@@ -164,13 +164,15 @@ async function waitSaved(page) {
   await page.keyboard.press('Control+z')
   await waitSaved(page)
 
-  step('settings dialog')
+  step('settings dialog (with a way to the backup settings)')
   await page.click('[data-testid=open-settings]')
   await shot(page, '4-settings')
-  await page.click('text=Cancel')
+  await page.click('[data-testid=settings-backups]')
+  await page.waitForSelector('[data-testid=backup-dialog]')
+  await page.click('[data-testid=backup-done]')
 
   step('backups: back up now, then restore a backup as a separate copy')
-  await page.click('[data-testid=backup-indicator]')
+  await page.click('[data-testid=open-backups]')
   await page.waitForSelector('[data-testid=backup-dialog]')
   await page.click('[data-testid=backup-now]')
   await page.waitForSelector('[data-testid=backup-list] li')
@@ -187,7 +189,7 @@ async function waitSaved(page) {
   const restored = fs.readdirSync(projectsDir).find((f) => f.includes('restored'))
   assert.ok(restored && fs.existsSync(path.join(projectsDir, restored, 'foliant.json')), 'restored copy is a project folder')
   // Switch the backup folder to the Google Drive folder and back up there.
-  await page.click('[data-testid=backup-indicator] >> visible=true')
+  await page.click('[data-testid=open-backups] >> visible=true')
   await page.click('[data-testid=use-gdrive-folder]')
   await page.waitForSelector('text=Backups are in your Google Drive folder')
   await page.click('[data-testid=backup-done]')

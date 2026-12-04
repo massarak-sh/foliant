@@ -69,7 +69,7 @@ On top of that:
 
 ## Backups
 
-Click **Backups** in the bottom bar of a project (or **Backups & Google Drive…** on the Home tab).
+Inside a project, click **Backups** next to the ⚙ settings button above the page (or the backup status in the bottom bar, or **Backup settings…** in Project settings). The settings are the same for all projects.
 
 - **Automatic**: every 30 minutes while a project is open, and again when you close it or quit Foliant, Foliant packs the *whole* project (text, binder, snapshots, settings, word history) into one zip file. If nothing changed since the last one, it doesn't make a new one.
 - **Checked**: each zip is read back and unpacked in memory, and every file inside is compared with the original before Foliant counts it as a backup.
