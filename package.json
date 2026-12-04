@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "electron-vite build && node tests/e2e/smoke.cjs",
-    "dist:win": "electron-vite build && electron-builder --win --x64",
+    "dist:win": "electron-vite build && electron-builder --win --x64 --publish never",
     "dist:dir": "electron-vite build && electron-builder --dir"
   },
   "devDependencies": {
