@@ -5,7 +5,7 @@ import { ProjectStore, PROJECT_EXT } from './storage/project'
 import { exists, readJson, writeJsonVerified } from './storage/atomic'
 import { BackupManager } from './backup/manager'
 import { GoogleDrive } from './backup/drive'
-import type { BackupSettings, BinderFile, Manifest, RecentProject, RichDoc } from '../shared/types'
+import type { BackupSettings, BinderFile, CommentsFile, Manifest, RecentProject, RichDoc } from '../shared/types'
 
 // Test hook: lets automated tests use a throwaway profile folder.
 if (process.env.FOLIANT_USER_DATA) app.setPath('userData', process.env.FOLIANT_USER_DATA)
@@ -367,6 +367,15 @@ function registerIpc(): void {
   })
   handle('app:openExternal', (url: string) => {
     if (/^https:\/\//.test(url)) return shell.openExternal(url)
+  })
+
+  handle('comments:load', (p: string, id: string) => store(p).loadComments(id))
+  handle('comments:save', (p: string, id: string, f: CommentsFile) => store(p).saveComments(id, f))
+  handle('note:load', (p: string, id: string) => store(p).loadNote(id))
+  handle('note:save', (p: string, id: string, content: RichDoc) => store(p).saveNote(id, content))
+  handle('stats:get', (p: string) => {
+    const s = store(p)
+    return { stats: s.stats, sessions: s.sessions }
   })
 
   handle('snap:list', (p: string, id: string) => store(p).listSnapshots(id))

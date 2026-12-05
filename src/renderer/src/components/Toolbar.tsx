@@ -7,11 +7,12 @@ interface Props {
   zoom: number
   onZoom: (z: number) => void
   onSnapshot: () => void
+  onComment: () => void
 }
 
 const ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
 
-export function Toolbar({ editor, zoom, onZoom, onSnapshot }: Props): React.JSX.Element {
+export function Toolbar({ editor, zoom, onZoom, onSnapshot, onComment }: Props): React.JSX.Element {
   // Re-render when the selection or marks change so buttons show the active state.
   const [, force] = useReducer((n: number) => n + 1, 0)
   useEffect(() => {
@@ -77,6 +78,17 @@ export function Toolbar({ editor, zoom, onZoom, onSnapshot }: Props): React.JSX.
       <span className="sep" />
       {btn('Scene break', 'Insert scene break (* * *)', false, () => c().setHorizontalRule().run(), <Icon name="sceneBreak" />)}
       {btn('Clear formatting', 'Clear formatting', false, () => c().unsetAllMarks().setParagraph().unsetTextAlign().run(), <Icon name="clear" />)}
+      <span className="sep" />
+      <button
+        className="tool wide"
+        title="Comment on the selected text (Ctrl+Alt+M)"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onComment}
+        disabled={!editor || editor.state.selection.empty}
+        data-testid="add-comment"
+      >
+        <Icon name="comment" /> Comment
+      </button>
       <span className="grow" />
       <button className="tool wide" title="Take a snapshot of this text (Ctrl+5)" onClick={onSnapshot} disabled={!editor} data-testid="take-snapshot">
         <Icon name="camera" /> Snapshot

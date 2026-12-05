@@ -14,6 +14,11 @@ import { QuickRef } from './QuickRef'
 import { Icon } from './Icon'
 import { BackupDialog } from './BackupDialog'
 import { useBackupStatus } from '../backupStatus'
+import { useComments } from '../comments'
+import { CommentsPanel } from './CommentsPanel'
+import { NotesPanel } from './NotesPanel'
+import { StatsDialog } from './StatsDialog'
+import { newCommentId } from '../editor/comments'
 
 interface Props {
   project: OpenedProject
@@ -23,7 +28,7 @@ interface Props {
   onOpenProject: (p: OpenedProject) => void
 }
 
-type SideTab = 'snapshots' | 'reference'
+type SideTab = 'comments' | 'notes' | 'snapshots' | 'reference'
 
 const pref = <T,>(key: string, fallback: T): T => {
   try {
@@ -72,6 +77,13 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
   const [toast, setToast] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [backupsOpen, setBackupsOpen] = useState(false)
+  const [statsOpen, setStatsOpen] = useState(false)
+  const [selWords, setSelWords] = useState(0)
+  const [notesScope, setNotesScope] = useState<'item' | 'project'>(() => pref('foliant:notesScope', 'item'))
+  const comments = useComments(path, selected)
+  const [activeComment, setActiveComment] = useState<string | null>(null)
+  const [focusComment, setFocusComment] = useState<string | null>(null)
+  const clearFocusComment = useCallback(() => setFocusComment(null), [])
   const [zoom, setZoom] = useState<number>(() => pref('foliant:zoom2', 0))
   const [editor, setEditor] = useState<TipTap | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -106,8 +118,11 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
   const select = useCallback(async (id: string) => {
     if (id === selected) return
     await handle.current?.flush()
+    await comments.flush()
+    setActiveComment(null)
+    setSelWords(0)
     setSelected(id)
-  }, [selected])
+  }, [selected, comments])
 
   const changeBinder = useCallback(
     (b: BinderFile, newSelection?: string) => {
@@ -156,12 +171,35 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
     }
   }
 
+  const addComment = (): void => {
+    const ed = handle.current?.editor
+    const type = ed?.schema.marks.comment
+    if (!ed || !type || !comments.file || !selected) return
+    const { from, to, empty } = ed.state.selection
+    if (empty) {
+      showToast('Select the text you want to comment on first')
+      return
+    }
+    const id = newCommentId()
+    const at = new Date().toISOString()
+    comments.update((list) => [...list, { id, text: '', quote: ed.state.doc.textBetween(from, to, ' ', ' '), created: at, modified: at }])
+    ed.view.dispatch(ed.state.tr.addMark(from, to, type.create({ id })))
+    setActiveComment(id)
+    setFocusComment(id)
+    showSide('comments')
+  }
+
   // Keyboard shortcuts (only for the visible project).
   useEffect(() => {
     if (!visible) return
     const onKey = (e: KeyboardEvent): void => {
       if (!e.ctrlKey && !e.metaKey) return
-      if (e.key === '5') {
+      if (e.altKey && e.code === 'KeyM') {
+        e.preventDefault()
+        addComment()
+      } else if (e.altKey) {
+        return
+      } else if (e.key === '5') {
         e.preventDefault()
         void takeSnapshot()
       } else if (e.key.toLowerCase() === 's' && !e.shiftKey) {
@@ -219,15 +257,18 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
             </button>
           </div>
         )}
-        <Toolbar editor={editor} zoom={zoom} onZoom={(z) => { setZoom(z); setPref('foliant:zoom2', z) }} onSnapshot={() => void takeSnapshot()} />
+        <Toolbar editor={editor} zoom={zoom} onZoom={(z) => { setZoom(z); setPref('foliant:zoom2', z) }} onSnapshot={() => void takeSnapshot()} onComment={addComment} />
         <div className="doc-title-row">
           <span className="doc-title" data-testid="doc-title">{item?.title ?? ''}</span>
           <span className="grow" />
           {!sideOpen && (
-            <button className="tool" onClick={() => showSide(sideTab)} title="Show the sidebar (snapshots, reference)" data-testid="open-sidebar">
+            <button className="tool" onClick={() => showSide(sideTab)} title="Show the sidebar (comments, notes, snapshots, reference)" data-testid="open-sidebar">
               <Icon name="sidebar" />
             </button>
           )}
+          <button className="tool" onClick={() => setStatsOpen(true)} title="Statistics: word counts over time, sessions, chapters" data-testid="open-stats">
+            <Icon name="chart" />
+          </button>
           <button className="tool wide" onClick={() => setBackupsOpen(true)} title="Backups and Google Drive" data-testid="open-backups">
             <Icon name="backup" /> Backups
           </button>
@@ -250,25 +291,36 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
             onSaved={onSaved}
             onStatus={setStatus}
             onLiveCounts={(words, chars) => setLive({ words, chars })}
+            onSelectionWords={setSelWords}
+            onCommentClick={(ids) => {
+              setActiveComment(ids[0])
+              showSide('comments')
+            }}
+            hiddenComments={(comments.file?.comments ?? []).filter((c) => c.resolved || c.deleted).map((c) => c.id)}
+            activeComment={activeComment}
           />
         ) : (
           <div className="empty-center muted">{selected ? 'Opening…' : 'Select or create a scene in the binder.'}</div>
         )}
         <footer className="statusbar">
           <span data-testid="doc-count">
+            {selWords > 0 ? `${selWords.toLocaleString()} of ` : ''}
             {live ? `${live.words.toLocaleString()} words · ${live.chars.toLocaleString()} characters` : ''}
           </span>
           <span className="sb-sep" />
-          <span title="Words in the whole manuscript (not counting notes and trash)">Manuscript: {total.toLocaleString()} words</span>
+          <button className="sb-btn" onClick={() => setStatsOpen(true)} title="Words in the whole manuscript (not counting the trash). Click for statistics.">
+            Manuscript: {total.toLocaleString()} words
+          </button>
           <span className="sb-sep" />
-          <span className="today" title="Words written and cut today, in all scenes" data-testid="today-count">
+          <button className="sb-btn today" onClick={() => setStatsOpen(true)} title="Words written and cut today, in all scenes. Click for statistics." data-testid="today-count">
             Today: <span className="plus">+{today.added.toLocaleString()}</span> <span className="minus">−{today.removed.toLocaleString()}</span>{' '}
             <b>({net >= 0 ? '+' : '−'}{Math.abs(net).toLocaleString()} net)</b>
-          </span>
+          </button>
           <span className="sb-sep" />
-          <span title="Since you opened this project" data-testid="session-count">
-            This session: <span className="plus">+{session.added.toLocaleString()}</span> <span className="minus">−{session.removed.toLocaleString()}</span>
-          </span>
+          <button className="sb-btn" onClick={() => setStatsOpen(true)} title="Since you opened this project. Click for statistics." data-testid="session-count">
+            Session: <span className="plus">+{session.added.toLocaleString()}</span> <span className="minus">−{session.removed.toLocaleString()}</span>{' '}
+            ({session.added - session.removed >= 0 ? '+' : '−'}{Math.abs(session.added - session.removed).toLocaleString()} net)
+          </button>
           {goal > 0 && (
             <>
               <span className="sb-sep" />
@@ -290,6 +342,12 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
         <aside className="side">
           <div className="side-head">
             <div className="segmented" role="tablist">
+              <button role="tab" aria-selected={sideTab === 'comments'} className={sideTab === 'comments' ? 'on' : ''} onClick={() => showSide('comments')} data-testid="tab-comments">
+                Comments
+              </button>
+              <button role="tab" aria-selected={sideTab === 'notes'} className={sideTab === 'notes' ? 'on' : ''} onClick={() => showSide('notes')} data-testid="tab-notes">
+                Notes
+              </button>
               <button role="tab" aria-selected={sideTab === 'snapshots'} className={sideTab === 'snapshots' ? 'on' : ''} onClick={() => showSide('snapshots')} data-testid="tab-snapshots">
                 Snapshots
               </button>
@@ -301,6 +359,32 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
               <Icon name="sidebar" />
             </button>
           </div>
+          {sideTab === 'comments' && selected && item && (
+            <CommentsPanel
+              editor={editor}
+              docTitle={item.title}
+              comments={comments.file?.docId === selected ? comments.file.comments : null}
+              update={comments.update}
+              active={activeComment}
+              onActive={setActiveComment}
+              focusId={focusComment}
+              onFocused={clearFocusComment}
+              onAdd={addComment}
+              ready={!!editor && doc?.id === selected && comments.file?.docId === selected}
+            />
+          )}
+          {sideTab === 'notes' && (
+            <NotesPanel
+              projectPath={path}
+              itemId={selected}
+              itemTitle={item?.title ?? ''}
+              scope={notesScope}
+              onScope={(s) => {
+                setNotesScope(s)
+                setPref('foliant:notesScope', s)
+              }}
+            />
+          )}
           {sideTab === 'snapshots' && selected && item && (
             <SnapshotsPanel
               projectPath={path}
@@ -331,6 +415,9 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
       )}
       {backupsOpen && (
         <BackupDialog projectPath={path} projectTitle={manifest.title} onClose={() => setBackupsOpen(false)} onRestored={onOpenProject} />
+      )}
+      {statsOpen && (
+        <StatsDialog projectPath={path} binder={binder} counts={counts} goal={goal} session={session} onClose={() => setStatsOpen(false)} />
       )}
       {toast && <div className="toast">{toast}</div>}
     </div>

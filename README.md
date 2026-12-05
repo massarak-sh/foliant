@@ -2,7 +2,7 @@
 
 A calm, reliable writing app for fiction. One window, projects in tabs, a binder you can reshape freely, and saving you never have to think about.
 
-> Status: **phase 2**: writing, binder, crash-safe saving, snapshots, word counts, real pages, automatic backups and upload to Google Drive. Comments, the notes pane, export and Scrivener import come in the next phases.
+> Status: **phase 3**: writing, binder, crash-safe saving, snapshots, real pages, automatic backups and Google Drive, word-count statistics over time, comments and notes. Export and Scrivener import come in the next phases.
 
 ---
 
@@ -46,10 +46,16 @@ You only need this if you want to run the newest unreleased code.
 - **Writing**: formatting toolbar on top: bold, italic, underline, strikethrough, highlight, alignment, headings, block quote, and a scene break (`* * *`). Typing `--` gives an em dash (—).
 - **Real pages**: you write on actual sheets of the paper size you chose (A4 by default) with its margins. When a page is full, the text continues on the next sheet, splitting paragraphs line by line like a printed book, and every page has its number. Zoom is in the toolbar; *Fit width* scales the page to your window.
 - **Default text style**: EB Garamond 12 pt, line spacing 1.1. Change it in **⚙ Project settings**. The setting belongs to the project and later on export will use it too. A *Standard Manuscript Format* preset is ready for the export phase.
-- **Right sidebar**: switch between **Snapshots** and **Reference** at its top; the small panel icon hides or shows it.
+- **Right sidebar**: switch between **Comments**, **Notes**, **Snapshots** and **Reference** at its top; the small panel icon hides or shows it.
 - **Snapshots**: **Ctrl+5** or the **Snapshot** button saves a copy of the current scene. In the **Snapshots** panel you can **Compare** a snapshot with the current text (added words in green, removed in red, or side by side), **Restore** it, rename it or delete it. Restoring always takes a snapshot of the current text first, so nothing is ever lost.
 - **Quick reference**: right-click any scene → **Open as quick reference** to keep it visible on the right while you write another.
-- **Counts** (bottom bar): words and characters in this scene, the whole manuscript, and **Today: +added −removed (net)** plus **This session**. Each scene is compared with how it was at the start of the day (or session), so typos you fix, half-typed words caught by an autosave, or a sentence you write and delete again don't count as cut words. Replacing a word counts as one removed and one added. Daily totals are saved in the project, ready for the history charts coming later. You can set a daily goal in settings.
+- **Counts** (bottom bar): words and characters in this scene (or *"12 of 840 words"* when text is selected), the whole manuscript, **Today: +added −removed (net)** and **Session: +added −removed (net)**. Each scene is compared with how it was at the start of the day (or session), so typos you fix, half-typed words caught by an autosave, or a sentence you write and delete again don't count as cut words. Replacing a word counts as one removed and one added. You can set a daily goal in settings.
+- **Statistics**: click any count in the bottom bar, or the chart icon above the page.
+  - **History**: today, this session, the last 7 days, this month, your daily average, your streak and best day; a chart of words written (green, up) and cut (red, down) per day for 2 weeks, a month, 3 months, or per week for a year; and a chart of how long the manuscript was on each day. Hover for exact numbers, or open *Show as a table*.
+  - **Sessions**: every writing session (from opening the project to closing it) with its time, length, words written, cut and net.
+  - **By chapter**: words and characters of every part, chapter and scene, with its share of the book.
+- **Comments**: select some text and click **Comment** in the toolbar (or press **Ctrl+Alt+M**), then type. The text gets a soft orange highlight; clicking it shows the comment in the **Comments** panel, and clicking the quote in the panel jumps to the text. **Resolve** hides the highlight but keeps the comment (*Show resolved*); the bin deletes it (Ctrl+Z in the text brings it back). Comments never count as words. If the commented text is deleted, the comment stays in the panel under *On text that was deleted* until you delete it.
+- **Notes**: the **Notes** panel has one notes page for each binder item (*This item*) and one for the whole book (*Whole project*), for characters, research, to-dos, anything. It saves by itself. If you don't use it, it stays out of the way.
 - **Ctrl+S** isn't needed, but it works: it confirms everything is saved.
 
 ## How saving works (why you won't lose text)
@@ -128,8 +134,10 @@ My Novel.foliant/
   binder.json           the binder tree: manuscript and trash
   docs/<id>.json        the text of each item
   snapshots/<id>/…      snapshots of each item
-  stats/days.json       words added / removed per day and the manuscript total
-  notes/, comments/     reserved for the notes pane and comments (phase 3)
+  stats/days.json       words added / removed per day and the manuscript length
+  stats/sessions.json   one line per writing session
+  comments/<id>.json    the comments of each item (the highlighted spans are marks in docs/<id>.json)
+  notes/<id>.json       notes of each item; notes/project.json for the whole project
   .journal/             the safety journal (normally empty)
   .backups/             rolling copies of previous versions
 ```
@@ -140,7 +148,7 @@ Translations (phase 5) will live next to the original as `docs/<id>@<lang>.json`
 
 1. ✅ Editor, binder, crash-safe saving, snapshots, counts, real pages
 2. ✅ Automatic project backups and upload to Google Drive (through Google's API, no Drive app needed)
-3. Count history over time, comments, notes pane
+3. ✅ Count history over time, sessions, comments, notes pane
 4. Export: DOCX, PDF, EPUB, FB2, standard manuscript format, whole book or chosen parts
 5. Scrivener import, side-by-side language versions
 

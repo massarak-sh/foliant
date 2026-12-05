@@ -8,7 +8,11 @@ import {
   DEFAULT_SETTINGS,
   FORMAT_VERSION,
   type BinderFile,
+  type CommentsFile,
   type DayStats,
+  type NoteFile,
+  type SessionRecord,
+  type SessionsFile,
   type DocFile,
   type Manifest,
   type OpenedProject,
@@ -25,6 +29,8 @@ const JOURNAL_COMPACT_BYTES = 2 * 1024 * 1024
 const BACKUP_EVERY_MS = 10 * 60 * 1000
 const BACKUPS_KEPT = 30
 const DAY_BASE = 'stats/day-start.json'
+const SESSIONS = 'stats/sessions.json'
+const SESSIONS_KEPT = 1000
 
 interface JournalEntry {
   t: string
@@ -66,6 +72,9 @@ export class ProjectStore {
   private dayBase: { day: string; texts: Record<string, string> } = { day: '', texts: {} }
   private sessionBase = new Map<string, string>()
   private sessionDelta = new Map<string, { added: number; removed: number }>()
+  /** Past writing sessions; the current one is added once something changes. */
+  sessions: SessionRecord[] = []
+  private currentSession: SessionRecord | null = null
   recovered: string[] = []
 
   private constructor(root: string) {
@@ -142,6 +151,11 @@ export class ProjectStore {
     store.stats = (await exists(path.join(root, 'stats/days.json')))
       ? await store.readWithFallback<StatsFile>('stats/days.json')
       : { formatVersion: FORMAT_VERSION, days: {} }
+    try {
+      store.sessions = (await readJson<SessionsFile>(store.abs(SESSIONS))).sessions ?? []
+    } catch {
+      /* none yet */
+    }
     try {
       store.dayBase = await readJson<{ day: string; texts: Record<string, string> }>(store.abs(DAY_BASE))
     } catch {
@@ -229,6 +243,7 @@ export class ProjectStore {
       binder: this.binder,
       counts: { ...this.counts },
       stats: this.stats,
+      sessions: this.sessions,
       recovered: this.recovered
     }
   }
@@ -442,6 +457,12 @@ export class ProjectStore {
     return n
   }
 
+  private manuscriptChars(): number {
+    let n = 0
+    for (const it of walk(this.binder.manuscript)) n += this.counts[it.id]?.chars ?? 0
+    return n
+  }
+
   private isTrashed(id: string): boolean {
     for (const it of walk(this.binder.trash)) if (it.id === id) return true
     return false
@@ -493,10 +514,66 @@ export class ProjectStore {
       day.removed += r
     }
     day.total = this.manuscriptTotal()
+    day.chars = this.manuscriptChars()
     this.stats.days[key] = day
     await this.commitJson('stats/days.json', this.stats)
+    await this.recordSession()
     const { docs: _d, ...out } = day
     return out
+  }
+
+  /** Keeps stats/sessions.json up to date with the current session (one entry per session). */
+  private async recordSession(): Promise<void> {
+    const { added, removed } = this.sessionTotals()
+    const now = new Date().toISOString()
+    if (!this.currentSession) {
+      if (added === 0 && removed === 0) return
+      this.currentSession = { start: now, end: now, added, removed }
+      this.sessions.push(this.currentSession)
+      if (this.sessions.length > SESSIONS_KEPT) this.sessions.splice(0, this.sessions.length - SESSIONS_KEPT)
+    }
+    Object.assign(this.currentSession, { end: now, added, removed })
+    const file: SessionsFile = { formatVersion: FORMAT_VERSION, sessions: this.sessions }
+    await this.commitJson(SESSIONS, file)
+  }
+
+  // ---------- comments & notes ----------
+
+  private commentsRel(docId: string): string {
+    if (!isId(docId)) throw new Error(`Invalid id ${docId}`)
+    return `comments/${docId}.json`
+  }
+
+  async loadComments(docId: string): Promise<CommentsFile> {
+    const rel = this.commentsRel(docId)
+    if (!(await exists(this.abs(rel)))) return { formatVersion: FORMAT_VERSION, docId, comments: [] }
+    return this.readWithFallback<CommentsFile>(rel)
+  }
+
+  saveComments(docId: string, file: CommentsFile): Promise<void> {
+    const rel = this.commentsRel(docId)
+    return this.enqueue(() => this.commitJson(rel, { ...file, formatVersion: FORMAT_VERSION, docId }))
+  }
+
+  private noteRel(id: string): string {
+    if (id !== 'project' && !isId(id)) throw new Error(`Invalid id ${id}`)
+    return `notes/${id}.json`
+  }
+
+  /** `id` is a binder item id, or 'project' for the project's own notes. */
+  async loadNote(id: string): Promise<NoteFile> {
+    const rel = this.noteRel(id)
+    if (!(await exists(this.abs(rel)))) return { formatVersion: FORMAT_VERSION, id, content: emptyDoc(), modified: '' }
+    return this.readWithFallback<NoteFile>(rel)
+  }
+
+  saveNote(id: string, content: RichDoc): Promise<NoteFile> {
+    const rel = this.noteRel(id)
+    return this.enqueue(async () => {
+      const note: NoteFile = { formatVersion: FORMAT_VERSION, id, content, modified: new Date().toISOString() }
+      await this.commitJson(rel, note)
+      return note
+    })
   }
 
   // ---------- binder & manifest ----------
@@ -536,6 +613,12 @@ export class ProjectStore {
         this.lastBackup.delete(rel)
         await this.maybeBackup(rel)
         await this.remove(rel)
+        for (const extra of [this.commentsRel(id), this.noteRel(id)]) {
+          if (!(await exists(this.abs(extra)))) continue
+          this.lastBackup.delete(extra)
+          await this.maybeBackup(extra)
+          await this.remove(extra)
+        }
         delete this.counts[id]
         this.texts.delete(id)
       }
