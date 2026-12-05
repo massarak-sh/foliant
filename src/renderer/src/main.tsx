@@ -9,10 +9,16 @@ import '@fontsource/inter/600.css'
 import './styles/app.css'
 import { App } from './App'
 import { QuickRefWindow } from './components/QuickRef'
+import { runPrintPage } from './printPage'
 
 // The same page also serves the small quick-reference windows (#quickref?project=…&id=…).
 const hash = window.location.hash
 const q = hash.startsWith('#quickref?') ? new URLSearchParams(hash.slice('#quickref?'.length)) : null
-createRoot(document.getElementById('root')!).render(
-  q ? <QuickRefWindow projectPath={q.get('project') ?? ''} initialId={q.get('id') ?? ''} /> : <App />
-)
+// …and the hidden window that prints PDFs (#print?job=…).
+if (hash.startsWith('#print?')) {
+  void runPrintPage(new URLSearchParams(hash.slice('#print?'.length)).get('job') ?? '')
+} else {
+  createRoot(document.getElementById('root')!).render(
+    q ? <QuickRefWindow projectPath={q.get('project') ?? ''} initialId={q.get('id') ?? ''} /> : <App />
+  )
+}

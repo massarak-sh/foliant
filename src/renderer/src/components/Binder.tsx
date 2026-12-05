@@ -30,6 +30,8 @@ interface Props {
   onChange: (b: BinderFile, newSelection?: string) => void
   onEmptyTrash: () => void
   onQuickRef: (id: string) => void
+  /** Export this item (and everything inside it). */
+  onExport: (id: string) => void
 }
 
 const RANK: Record<ItemKind, number> = { part: 0, chapter: 1, folder: 1, section: 2, scene: 3, note: 3 }
@@ -81,7 +83,7 @@ interface Menu {
   area: Area
 }
 
-export function Binder({ binder, counts, selected, onSelect, onChange, onEmptyTrash, onQuickRef }: Props): React.JSX.Element {
+export function Binder({ binder, counts, selected, onSelect, onChange, onEmptyTrash, onQuickRef, onExport }: Props): React.JSX.Element {
   const [renaming, setRenaming] = useState<string | null>(null)
   const [menu, setMenu] = useState<Menu | null>(null)
   const [drop, setDrop] = useState<{ id: string; pos: DropPosition } | null>(null)
@@ -321,6 +323,7 @@ export function Binder({ binder, counts, selected, onSelect, onChange, onEmptyTr
       <>
         {item('Rename', () => setRenaming(it.id))}
         {item('Open as quick reference', () => onQuickRef(it.id))}
+        {item('Export…', () => onExport(it.id), 'export-item')}
         <div className="menu-sep" />
         {item('New scene here', () => add('scene', it.id))}
         {item('New section here', () => add('section', it.id))}

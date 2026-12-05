@@ -16,7 +16,9 @@ import type {
   RichDoc,
   SaveResult,
   SnapshotFile,
-  SnapshotMeta
+  SnapshotMeta,
+  ExportRequest,
+  ExportResult
 } from '../shared/types'
 
 const call = <T>(channel: string, ...args: unknown[]): Promise<T> => ipcRenderer.invoke(channel, ...args)
@@ -51,6 +53,14 @@ const api = {
   loadNote: (p: string, id: string) => call<NoteFile>('note:load', p, id),
   saveNote: (p: string, id: string, content: RichDoc) => call<NoteFile>('note:save', p, id, content),
   getStats: (p: string) => call<{ stats: StatsFile; sessions: SessionRecord[] }>('stats:get', p),
+
+  /** Exports the manuscript (or the chosen items); asks where to save unless a path is given. */
+  exportProject: (p: string, req: ExportRequest) => call<ExportResult>('export:run', p, req),
+  showExported: (file: string) => call<void>('export:show', file),
+  openExported: (file: string) => call<string>('export:open', file),
+  /** Used only by the hidden PDF window. */
+  printJob: (job: string) => call<{ css: string; body: string }>('print:job', job),
+  printReady: (job: string) => ipcRenderer.send('print:ready', job),
 
   listSnapshots: (p: string, id: string) => call<SnapshotMeta[]>('snap:list', p, id),
   createSnapshot: (p: string, id: string, name: string) => call<SnapshotMeta>('snap:create', p, id, name),
