@@ -4,10 +4,13 @@ import { randomBytes } from 'node:crypto'
 import { appendDurable, exists, readJson, sha256, writeFileVerified, writeJsonVerified } from './atomic'
 import { countChars, countWords, dayKey, docToText, emptyDoc, wordDelta } from '../../shared/text'
 import { allItems, makeItem, walk } from '../../shared/binder'
+import { baseId, isDocKey, keyLang, PRIMARY } from '../../shared/translation'
+import type { ImportPlan } from '../import/scrivener'
 import {
   DEFAULT_SETTINGS,
   FORMAT_VERSION,
   type BinderFile,
+  type BinderItem,
   type CommentsFile,
   type DayStats,
   type NoteFile,
@@ -76,6 +79,8 @@ export class ProjectStore {
   sessions: SessionRecord[] = []
   private currentSession: SessionRecord | null = null
   recovered: string[] = []
+  /** Writing a brand-new project: skip the journal and file backups. */
+  private bulk = false
 
   private constructor(root: string) {
     this.root = root
@@ -83,7 +88,12 @@ export class ProjectStore {
 
   // ---------- lifecycle ----------
 
-  static async create(parentDir: string, title: string, author?: string): Promise<ProjectStore> {
+  static async create(
+    parentDir: string,
+    title: string,
+    author?: string,
+    initial?: { manuscript: BinderItem[]; trash: BinderItem[]; docs: Map<string, RichDoc> }
+  ): Promise<ProjectStore> {
     const base = safeFileName(title)
     let root = path.join(parentDir, base + PROJECT_EXT)
     for (let i = 2; await exists(root); i++) root = path.join(parentDir, `${base} (${i})${PROJECT_EXT}`)
@@ -101,10 +111,16 @@ export class ProjectStore {
       settings: structuredClone(DEFAULT_SETTINGS),
       languages: [{ code: 'primary', name: 'Original' }]
     }
-    const chapter = makeItem('chapter', 'Chapter 1')
-    const scene = makeItem('scene', 'Scene 1')
-    chapter.children.push(scene)
-    store.binder = { formatVersion: FORMAT_VERSION, manuscript: [chapter], research: [], trash: [] }
+    if (initial) {
+      store.binder = { formatVersion: FORMAT_VERSION, manuscript: initial.manuscript, research: [], trash: initial.trash }
+    } else {
+      const chapter = makeItem('chapter', 'Chapter 1')
+      const scene = makeItem('scene', 'Scene 1')
+      chapter.children.push(scene)
+      store.binder = { formatVersion: FORMAT_VERSION, manuscript: [chapter], research: [], trash: [] }
+    }
+    // A brand-new project has nothing to protect yet: write straight to disk (verified), no journal.
+    store.bulk = true
     store.stats = { formatVersion: FORMAT_VERSION, days: {} }
     for (const d of ['docs', 'snapshots', 'notes', 'comments', 'stats', '.journal', '.backups']) {
       await fs.mkdir(path.join(root, d), { recursive: true })
@@ -112,7 +128,8 @@ export class ProjectStore {
     await writeJsonVerified(path.join(root, 'foliant.json'), store.manifest)
     await writeJsonVerified(path.join(root, 'binder.json'), store.binder)
     await writeJsonVerified(path.join(root, 'stats/days.json'), store.stats)
-    for (const it of allItems(store.binder)) await store.writeDoc(it.id, emptyDoc())
+    for (const it of allItems(store.binder)) await store.writeDoc(it.id, initial?.docs.get(it.id) ?? emptyDoc())
+    store.bulk = false
     await fs.writeFile(
       path.join(root, 'README.txt'),
       'This folder is a Foliant project. Open it with Foliant (File > Open project).\r\n' +
@@ -120,6 +137,44 @@ export class ProjectStore {
         'Please do not edit files here by hand while Foliant has the project open.\r\n'
     )
     return store
+  }
+
+  /**
+   * Writes an imported project (e.g. from Scrivener) as a new Foliant project in `parentDir` and
+   * returns it opened. Snapshots keep their original names and dates.
+   */
+  static async importNew(parentDir: string, plan: ImportPlan): Promise<ProjectStore> {
+    const made = await ProjectStore.create(parentDir, plan.title, plan.author, plan)
+    made.bulk = true
+    try {
+      for (const [id, content] of plan.notes) await made.commitJson(made.noteRel(id), { formatVersion: FORMAT_VERSION, id, content, modified: new Date().toISOString() })
+      if (plan.projectNote) {
+        await made.commitJson(made.noteRel('project'), { formatVersion: FORMAT_VERSION, id: 'project', content: plan.projectNote, modified: new Date().toISOString() })
+      }
+      for (const [docId, comments] of plan.comments) {
+        await made.commitJson(made.commentsRel(docId), { formatVersion: FORMAT_VERSION, docId, comments })
+      }
+      for (const [docId, snaps] of plan.snapshots) {
+        for (const sn of snaps) {
+          const id = `${stamp(new Date(sn.created))}-${randomBytes(3).toString('hex')}`
+          const file: SnapshotFile = {
+            formatVersion: FORMAT_VERSION,
+            id,
+            docId,
+            name: sn.name,
+            created: sn.created,
+            words: countWords(docToText(sn.content)),
+            reason: 'imported',
+            content: sn.content
+          }
+          await made.commitJson(`snapshots/${docId}/${id}.json`, file)
+        }
+      }
+    } finally {
+      made.bulk = false
+    }
+    await made.close()
+    return ProjectStore.open(made.root)
   }
 
   static async open(root: string): Promise<ProjectStore> {
@@ -167,6 +222,8 @@ export class ProjectStore {
       store.texts.set(it.id, text)
       store.counts[it.id] = { words: doc.words, chars: doc.chars }
     }
+    // Translations (language versions) that exist on disk.
+    await store.loadTranslationCounts()
     // Then apply edits that were still being typed when the app went down (never reached a save).
     for (const id of await store.applyStaged()) if (!store.recovered.includes(id)) store.recovered.push(id)
     return store
@@ -181,7 +238,7 @@ export class ProjectStore {
   private stagedAt = new Map<string, number>()
 
   private stagedFile(id: string): string {
-    if (!isId(id)) throw new Error(`Invalid id ${id}`)
+    if (!isDocKey(id)) throw new Error(`Invalid id ${id}`)
     return this.abs(path.join('.journal', 'staged', `${id}.json`))
   }
 
@@ -216,12 +273,12 @@ export class ProjectStore {
     const out: string[] = []
     for (const f of await fs.readdir(dir)) {
       const id = f.replace(/\.json$/, '')
-      if (!f.endsWith('.json') || !isId(id)) continue
+      if (!f.endsWith('.json') || !isDocKey(id)) continue
       try {
         const st = JSON.parse(await fs.readFile(path.join(dir, f), 'utf8')) as { t: number; content: RichDoc }
         const onDisk = await this.loadDoc(id)
         const diskT = onDisk.modified ? Date.parse(onDisk.modified) : 0
-        const known = allItems(this.binder).some((i) => i.id === id)
+        const known = allItems(this.binder).some((i) => i.id === baseId(id))
         if (known && st.content?.type === 'doc' && st.t > diskT) {
           const r = await this.saveDoc(id, st.content)
           if (r.ok) out.push(id)
@@ -279,6 +336,10 @@ export class ProjectStore {
 
   /** Journal → backup → verified atomic write. */
   private async commit(rel: string, data: string): Promise<void> {
+    if (this.bulk) {
+      await writeFileVerified(this.abs(rel), data)
+      return
+    }
     const entry: JournalEntry = { t: new Date().toISOString(), file: rel, sha: sha256(data), data }
     await appendDurable(this.abs(JOURNAL), JSON.stringify(entry) + '\n')
     await this.maybeBackup(rel)
@@ -388,9 +449,36 @@ export class ProjectStore {
 
   // ---------- documents ----------
 
+  /** `id` is a binder item id, or `id@lang` for its translation. */
   private docRel(id: string): string {
-    if (!isId(id)) throw new Error(`Invalid id ${id}`)
+    if (!isDocKey(id)) throw new Error(`Invalid id ${id}`)
     return `docs/${id}.json`
+  }
+
+  /** Reads word counts (and texts, for honest added/removed counts) of every translation on disk. */
+  private async loadTranslationCounts(): Promise<void> {
+    const langs = this.manifest.languages.filter((l) => l.code !== PRIMARY)
+    if (!langs.length) return
+    let files: string[] = []
+    try {
+      files = await fs.readdir(this.abs('docs'))
+    } catch {
+      return
+    }
+    const have = new Set(files)
+    for (const it of allItems(this.binder)) {
+      for (const l of langs) {
+        const key = `${it.id}@${l.code}`
+        if (!have.has(`${key}.json`)) continue
+        try {
+          const doc = await this.loadDoc(key)
+          this.texts.set(key, docToText(doc.content))
+          this.counts[key] = { words: doc.words, chars: doc.chars }
+        } catch {
+          /* unreadable translation: shows as empty */
+        }
+      }
+    }
   }
 
   private async writeDoc(id: string, content: RichDoc): Promise<DocFile> {
@@ -398,7 +486,7 @@ export class ProjectStore {
     const doc: DocFile = {
       formatVersion: FORMAT_VERSION,
       id,
-      lang: 'primary',
+      lang: keyLang(id),
       content,
       words: countWords(text),
       chars: countChars(text),
@@ -413,7 +501,7 @@ export class ProjectStore {
   async loadDoc(id: string): Promise<DocFile> {
     const rel = this.docRel(id)
     if (!(await exists(this.abs(rel)))) {
-      return { formatVersion: FORMAT_VERSION, id, lang: 'primary', content: emptyDoc(), words: 0, chars: 0, modified: '' }
+      return { formatVersion: FORMAT_VERSION, id, lang: keyLang(id), content: emptyDoc(), words: 0, chars: 0, modified: '' }
     }
     return this.readWithFallback<DocFile>(rel)
   }
@@ -502,7 +590,7 @@ export class ProjectStore {
       day.carried = { added: day.added, removed: day.removed }
       day.docs = {}
     }
-    if (!this.isTrashed(id)) {
+    if (!this.isTrashed(baseId(id))) {
       const d = wordDelta(this.dayBase.texts[id], after)
       day.docs[id] = [d.added, d.removed]
       this.sessionDelta.set(id, wordDelta(this.sessionBase.get(id)!, after))
@@ -540,7 +628,7 @@ export class ProjectStore {
   // ---------- comments & notes ----------
 
   private commentsRel(docId: string): string {
-    if (!isId(docId)) throw new Error(`Invalid id ${docId}`)
+    if (!isDocKey(docId)) throw new Error(`Invalid id ${docId}`)
     return `comments/${docId}.json`
   }
 
@@ -603,17 +691,28 @@ export class ProjectStore {
   /** Permanently delete trashed items' files (snapshots are kept unless asked). */
   emptyTrash(): Promise<BinderFile> {
     return this.enqueue(async () => {
-      const ids = [...walk(this.binder.trash)].map((i) => i.id)
+      const trashed = [...walk(this.binder.trash)].map((i) => i.id)
       const binder = { ...this.binder, trash: [] }
       await this.commitJson('binder.json', binder)
       this.binder = binder
+      // Translations of the trashed items go too.
+      let docFiles: string[] = []
+      try {
+        docFiles = await fs.readdir(this.abs('docs'))
+      } catch {
+        /* none */
+      }
+      const ids = [...trashed]
+      for (const id of trashed) {
+        for (const f of docFiles) if (f.startsWith(`${id}@`) && f.endsWith('.json') && isDocKey(f.slice(0, -5))) ids.push(f.slice(0, -5))
+      }
       for (const id of ids) {
         const rel = this.docRel(id)
         // Keep one last copy in .backups before deleting.
         this.lastBackup.delete(rel)
         await this.maybeBackup(rel)
         await this.remove(rel)
-        for (const extra of [this.commentsRel(id), this.noteRel(id)]) {
+        for (const extra of id.includes('@') ? [this.commentsRel(id)] : [this.commentsRel(id), this.noteRel(id)]) {
           if (!(await exists(this.abs(extra)))) continue
           this.lastBackup.delete(extra)
           await this.maybeBackup(extra)
@@ -629,7 +728,7 @@ export class ProjectStore {
   // ---------- snapshots ----------
 
   private snapDir(docId: string): string {
-    if (!isId(docId)) throw new Error(`Invalid id ${docId}`)
+    if (!isDocKey(docId)) throw new Error(`Invalid id ${docId}`)
     return this.abs(path.join('snapshots', docId))
   }
 

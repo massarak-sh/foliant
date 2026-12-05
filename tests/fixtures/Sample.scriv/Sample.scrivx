@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ScrivenerProject Template="No" Version="2.0" Identifier="X" Creator="SCRWIN-3.1.5.1">
+    <Binder>
+        <BinderItem UUID="DRAFT" Type="DraftFolder" Created="2024-01-01 10:00:00 +0100" Modified="2024-01-01 10:00:00 +0100">
+            <Title>Draft</Title>
+            <Children>
+                <BinderItem UUID="A1" Type="Folder" Created="2024-01-02 10:00:00 +0100" Modified="2024-01-03 11:30:00 +0100">
+                    <Title>Chapter One &amp; More</Title>
+                    <MetaData><IncludeInCompile>Yes</IncludeInCompile><StatusID>2</StatusID></MetaData>
+                    <Children>
+                        <BinderItem UUID="B1" Type="Text" Created="2024-01-02 10:00:00 +0100" Modified="2024-01-03 11:30:00 +0100">
+                            <Title>The Bridge</Title>
+                            <MetaData><IncludeInCompile>Yes</IncludeInCompile></MetaData>
+                        </BinderItem>
+                        <BinderItem UUID="B2" Type="Text" Created="2024-01-02 10:00:00 +0100" Modified="2024-01-03 11:30:00 +0100">
+                            <Title>Мост</Title>
+                            <MetaData><IncludeInCompile>No</IncludeInCompile></MetaData>
+                        </BinderItem>
+                        <BinderItem UUID="I1" Type="Image" Created="2024-01-02 10:00:00 +0100" Modified="2024-01-02 10:00:00 +0100">
+                            <Title>Map of the town</Title>
+                        </BinderItem>
+                    </Children>
+                </BinderItem>
+                <BinderItem UUID="B3" Type="Text" Created="2024-01-02 10:00:00 +0100" Modified="2024-01-02 10:00:00 +0100">
+                    <Title>Epilogue</Title>
+                </BinderItem>
+            </Children>
+        </BinderItem>
+        <BinderItem UUID="R1" Type="ResearchFolder" Created="2024-01-01 10:00:00 +0100" Modified="2024-01-01 10:00:00 +0100">
+            <Title>Research</Title>
+            <Children>
+                <BinderItem UUID="R2" Type="Text" Created="2024-01-01 10:00:00 +0100" Modified="2024-01-01 10:00:00 +0100">
+                    <Title>Mara</Title>
+                </BinderItem>
+            </Children>
+        </BinderItem>
+        <BinderItem UUID="TRASH" Type="TrashFolder" Created="2024-01-01 10:00:00 +0100" Modified="2024-01-01 10:00:00 +0100">
+            <Title>Trash</Title>
+            <Children>
+                <BinderItem UUID="T1" Type="Text" Created="2024-01-01 10:00:00 +0100" Modified="2024-01-01 10:00:00 +0100">
+                    <Title>Old opening</Title>
+                </BinderItem>
+            </Children>
+        </BinderItem>
+    </Binder>
+    <ProjectProperties>
+        <ProjectTitle>The Sample Novel</ProjectTitle>
+        <FullName>Ksenia Example</FullName>
+    </ProjectProperties>
+    <StatusSettings>
+        <StatusItems>
+            <Status ID="-1">No Status</Status>
+            <Status ID="2">First Draft</Status>
+        </StatusItems>
+    </StatusSettings>
+</ScrivenerProject>

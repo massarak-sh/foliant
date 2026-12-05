@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, shell } from 'electron'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { readScrivener, unpackZip } from './import/scrivener'
 import { ProjectStore, PROJECT_EXT } from './storage/project'
 import { exists, readJson, writeJsonVerified } from './storage/atomic'
 import { BackupManager } from './backup/manager'
@@ -342,6 +343,39 @@ function registerIpc(): void {
   })
 
   handle('project:open', (p: string) => openStore(p))
+
+  // Scrivener import: reads the .scriv project (never changes it) and writes a new Foliant project.
+  const importScrivener = async (picked: string, parentDir?: string) => {
+    let tmp: string | null = null
+    try {
+      let src = picked
+      if (picked.toLowerCase().endsWith('.zip')) src = tmp = await unpackZip(picked)
+      const plan = await readScrivener(src)
+      if (tmp) plan.report.source = picked
+      const dir = parentDir || defaultProjectsDir()
+      await fs.mkdir(dir, { recursive: true })
+      const s = await ProjectStore.importNew(dir, plan)
+      stores.set(s.root, s)
+      await touchRecent(s.root, s.manifest.title)
+      return { ...s.snapshotOfState(), imported: plan.report }
+    } finally {
+      if (tmp) await fs.rm(tmp, { recursive: true, force: true }).catch(() => undefined)
+    }
+  }
+  handle('import:scrivener', (picked: string, parentDir?: string) => importScrivener(picked, parentDir))
+  handle('import:scrivenerDialog', async (kind: 'folder' | 'zip') => {
+    const r = await dialog.showOpenDialog(win!, {
+      title: kind === 'zip' ? 'Import a Scrivener backup (.zip)' : 'Import a Scrivener project',
+      defaultPath: app.getPath('documents'),
+      buttonLabel: 'Import',
+      message: kind === 'zip' ? undefined : 'Choose the project folder that ends in .scriv',
+      ...(kind === 'zip'
+        ? { filters: [{ name: 'Scrivener backup', extensions: ['zip'] }], properties: ['openFile' as const] }
+        : { properties: ['openDirectory' as const] })
+    })
+    if (r.canceled || !r.filePaths[0]) return null
+    return importScrivener(r.filePaths[0])
+  })
 
   handle('project:close', async (p: string) => {
     closeQuickRefs(p)

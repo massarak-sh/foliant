@@ -10,9 +10,19 @@ interface Props {
   onOpenDialog: () => Promise<void>
   onOpen: (path: string) => Promise<void>
   onRestoreDialog: () => Promise<void>
+  onImportScrivener: (kind: 'folder' | 'zip') => Promise<void>
 }
 
-export function Welcome({ openPaths, error, onCreate, onOpenDialog, onOpen, onRestoreDialog }: Props): React.JSX.Element {
+export function Welcome({ openPaths, error, onCreate, onOpenDialog, onOpen, onRestoreDialog, onImportScrivener }: Props): React.JSX.Element {
+  const [importing, setImporting] = useState(false)
+  const importScrivener = async (kind: 'folder' | 'zip'): Promise<void> => {
+    setImporting(true)
+    try {
+      await onImportScrivener(kind)
+    } finally {
+      setImporting(false)
+    }
+  }
   const [recent, setRecent] = useState<RecentProject[]>([])
   const [creating, setCreating] = useState(false)
   const [title, setTitle] = useState('')
@@ -116,6 +126,23 @@ export function Welcome({ openPaths, error, onCreate, onOpenDialog, onOpen, onRe
           </div>
         )}
         <div className="welcome-footer">
+          <button
+            className="btn subtle small"
+            disabled={importing}
+            onClick={() => void importScrivener('folder')}
+            title="Make a Foliant project from a Scrivener project (the folder ending in .scriv). The Scrivener project is not changed."
+            data-testid="import-scrivener"
+          >
+            {importing ? 'Importing…' : 'Import from Scrivener…'}
+          </button>
+          <button
+            className="btn subtle small"
+            disabled={importing}
+            onClick={() => void importScrivener('zip')}
+            title="Make a Foliant project from a Scrivener backup zip"
+          >
+            Import a Scrivener backup (.zip)…
+          </button>
           <button className="btn subtle small" onClick={() => void onRestoreDialog()} title="Open a backup zip as a new project">
             Restore from a backup…
           </button>

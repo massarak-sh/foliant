@@ -52,6 +52,8 @@ export function ExportDialog({ path, manifest, binder, counts, startWith, flush,
 
   const ids = scope === 'all' ? everything : [...walk(binder.manuscript)].map((i) => i.id).filter((id) => chosen.has(id))
   const words = ids.reduce((n, id) => n + (counts[id]?.words ?? 0), 0)
+  const langs = manifest.languages.filter((l) => l.code !== 'primary')
+  const exportLang = prefs.lang && langs.some((l) => l.code === prefs.lang) ? prefs.lang : 'primary'
   const ebook = prefs.format === 'epub' || prefs.format === 'fb2'
   const smf = prefs.look === 'smf' && !ebook
   const t = manifest.settings.text
@@ -139,6 +141,22 @@ export function ExportDialog({ path, manifest, binder, counts, startWith, flush,
                 Clear
               </button>
             </div>
+          </section>
+        )}
+
+        {langs.length > 0 && (
+          <section>
+            <h4>Language</h4>
+            <div className="segmented" data-testid="export-lang">
+              {[manifest.languages.find((l) => l.code === 'primary') ?? { code: 'primary', name: 'Original' }, ...langs].map((l) => (
+                <button key={l.code} type="button" className={exportLang === l.code ? 'on' : ''} onClick={() => set({ lang: l.code })} data-testid={`export-lang-${l.code}`}>
+                  {l.name}
+                </button>
+              ))}
+            </div>
+            {exportLang !== 'primary' && (
+              <p className="hint">Titles use the translated titles where you've written them. Scenes not translated yet are exported in the original.</p>
+            )}
           </section>
         )}
 
@@ -240,6 +258,7 @@ export function ExportDialog({ path, manifest, binder, counts, startWith, flush,
             {result.ok ? (
               <>
                 <Icon name="check" /> Exported {result.words.toLocaleString()} words to <b className="export-file">{result.path.split(/[\\/]/).pop()}</b>
+                {result.untranslated ? <span className="muted"> ({result.untranslated} not translated yet, so in the original)</span> : null}
                 <span className="grow" />
                 <button type="button" className="btn small" onClick={() => void api().openExported(result.path)}>
                   Open

@@ -89,7 +89,9 @@ export function Editor(props: Props): React.JSX.Element {
   useEffect(() => {
     cb.current.onPageCount?.(pages)
   }, [pages])
-  const effZoom = zoom > 0 ? zoom : width ? Math.max(0.6, Math.min(1.6, (width - 48) / pageW)) : 1
+  // Side by side (two pages next to each other) may need to go smaller than a single page would.
+  const minZoom = props.embeddedWidth !== undefined ? 0.4 : 0.6
+  const effZoom = zoom > 0 ? zoom : width ? Math.max(minZoom, Math.min(1.6, (width - 48) / pageW)) : 1
   const cb = useRef(props)
   cb.current = props
 

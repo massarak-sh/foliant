@@ -89,6 +89,9 @@ export function compile(
 ): Manuscript {
   const units: Unit[] = []
   let words = 0
+  const exportLang = prefs.lang && prefs.lang !== 'primary' ? prefs.lang : null
+  // In a translation, titles come from the item's translated title when there is one.
+  const titleOf = (it: BinderItem): string => (exportLang ? it.titles?.[exportLang]?.trim() || it.title : it.title)
   // Whether the last thing printed in the current chapter was scene text (so a separator is needed).
   let afterText = false
 
@@ -103,17 +106,17 @@ export function compile(
   const visit = (it: BinderItem): void => {
     if (selected.has(it.id)) {
       if (isPart(it)) {
-        if (prefs.partTitles) units.push({ t: 'part', title: it.title })
+        if (prefs.partTitles) units.push({ t: 'part', title: titleOf(it) })
         else units.push({ t: 'chapter', title: '' })
         afterText = emitText(it)
       } else if (isChapter(it)) {
-        units.push({ t: 'chapter', title: prefs.chapterTitles ? it.title : '' })
+        units.push({ t: 'chapter', title: prefs.chapterTitles ? titleOf(it) : '' })
         afterText = emitText(it)
       } else {
         const nodes = trimBlocks(cleanNodes(docs[it.id]?.content))
         const has = hasContent(nodes)
-        if (prefs.sceneTitles && it.title.trim()) {
-          units.push({ t: 'sceneTitle', title: it.title })
+        if (prefs.sceneTitles && titleOf(it).trim()) {
+          units.push({ t: 'sceneTitle', title: titleOf(it) })
         } else if (has && afterText) {
           units.push({ t: 'separator' })
         }
@@ -131,9 +134,11 @@ export function compile(
   // A chapter with no title and nothing before it doesn't need a page break.
   while (units[0]?.t === 'chapter' && !(units[0] as { title: string }).title && units.length > 1 && units[1].t === 'chapter') units.shift()
 
-  const lang = manifest.languages.find((l) => l.code !== 'primary')?.code ?? guessLang(units)
+  // E-book metadata wants a real language code; translations' codes usually are one (en, pl…).
+  const lang = exportLang && /^[a-z]{2,3}(-[A-Za-z0-9]+)?$/.test(exportLang) ? exportLang : guessLang(units)
+  const langInfo = exportLang ? manifest.languages.find((l) => l.code === exportLang) : undefined
   return {
-    title: manifest.title,
+    title: langInfo?.title?.trim() || manifest.title,
     author: prefs.author.trim() || manifest.author?.trim() || '',
     lang,
     units,
