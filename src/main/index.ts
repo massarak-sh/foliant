@@ -5,7 +5,9 @@ import { ProjectStore, PROJECT_EXT } from './storage/project'
 import { exists, readJson, writeJsonVerified } from './storage/atomic'
 import { BackupManager } from './backup/manager'
 import { GoogleDrive } from './backup/drive'
-import type { BackupSettings, BinderFile, CommentsFile, Manifest, RecentProject, RichDoc } from '../shared/types'
+import { EXT, runExport } from './export/render'
+import { makePdfPrinter, registerPrintIpc } from './export/pdf'
+import type { BackupSettings, BinderFile, CommentsFile, ExportRequest, Manifest, RecentProject, RichDoc } from '../shared/types'
 
 // Test hook: lets automated tests use a throwaway profile folder.
 if (process.env.FOLIANT_USER_DATA) app.setPath('userData', process.env.FOLIANT_USER_DATA)
@@ -266,6 +268,15 @@ async function openQuickRef(projectPath: string, id: string): Promise<void> {
   else await ref.loadFile(path.join(__dirname, '../renderer/index.html'), { hash })
 }
 
+/** Loads Foliant's own page into a window, at the given route (#quickref?…, #print?…). */
+async function loadRoute(w: BrowserWindow, hash: string): Promise<void> {
+  if (process.env.ELECTRON_RENDERER_URL) await w.loadURL(`${process.env.ELECTRON_RENDERER_URL}#${hash}`)
+  else await w.loadFile(path.join(__dirname, '../renderer/index.html'), { hash })
+}
+
+const exported = new Set<string>()
+const printPdf = makePdfPrinter(loadRoute, path.join(__dirname, '../preload/index.js'))
+
 function closeQuickRefs(projectPath?: string): void {
   for (const [w, p] of refWindows) if (!projectPath || p === projectPath) w.close()
 }
@@ -410,6 +421,25 @@ function registerIpc(): void {
   handle('app:openExternal', (url: string) => {
     if (/^https:\/\//.test(url)) return shell.openExternal(url)
   })
+
+  registerPrintIpc()
+  handle('export:run', async (p: string, req: ExportRequest) => {
+    const r = await runExport(store(p), req, printPdf, async (defaultPath, format) => {
+      const info = EXT[format]
+      const r = await dialog.showSaveDialog(win!, {
+        title: 'Export',
+        defaultPath: path.isAbsolute(defaultPath) ? defaultPath : path.join(app.getPath('documents'), defaultPath),
+        buttonLabel: 'Export',
+        filters: [{ name: info.name, extensions: [info.ext] }]
+      })
+      return r.canceled || !r.filePath ? null : r.filePath
+    })
+    if (r.ok) exported.add(r.path)
+    return r
+  })
+  // Only files Foliant itself just exported can be shown or opened from here.
+  handle('export:show', (file: string) => exported.has(file) && shell.showItemInFolder(file))
+  handle('export:open', async (file: string) => (exported.has(file) ? shell.openPath(file) : ''))
 
   handle('quickref:open', (p: string, id: string) => openQuickRef(p, id))
   handle('comments:load', (p: string, id: string) => store(p).loadComments(id))

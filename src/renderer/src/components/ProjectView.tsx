@@ -10,6 +10,7 @@ import { Editor, type EditorHandle, type SaveStatus } from './Editor'
 import { Toolbar } from './Toolbar'
 import { SnapshotsPanel, formatWhen } from './Snapshots'
 import { SettingsDialog } from './SettingsDialog'
+import { ExportDialog } from './ExportDialog'
 import { Icon } from './Icon'
 import { flushAll } from '../flush'
 import { useBackupStatus } from '../backupStatus'
@@ -88,6 +89,8 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
   const [recovered, setRecovered] = useState<string[]>(project.recovered)
   const [toast, setToast] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState<false | 'writing' | 'backups'>(false)
+  /** Export dialog: false = closed, null = whole manuscript, id = start with that binder item. */
+  const [exportOpen, setExportOpen] = useState<false | null | string>(false)
   const [statsOpen, setStatsOpen] = useState(false)
   const [selWords, setSelWords] = useState(0)
   const [notesScope, setNotesScope] = useState<'item' | 'project'>(() => pref('foliant:notesScope', 'item'))
@@ -369,6 +372,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
         onQuickRef={(id) => {
           void handle.current?.flush().then(() => api().openQuickRef(path, id))
         }}
+        onExport={(id) => setExportOpen(id)}
       />
       <main className="center-pane">
         {recovered.length > 0 && (
@@ -394,6 +398,9 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
           )}
           <button className="tool" onClick={() => setStatsOpen(true)} title="Statistics: word counts over time, sessions, chapters" data-testid="open-stats">
             <Icon name="chart" />
+          </button>
+          <button className="tool" onClick={() => setExportOpen(null)} title="Export to Word, PDF, EPUB or FB2" data-testid="open-export">
+            <Icon name="export" />
           </button>
           <button className="tool wide" onClick={() => void saveAll()} title="Save everything now (Ctrl+S). Foliant also saves by itself as you type." data-testid="save-project">
             <Icon name="save" /> Save
@@ -517,6 +524,21 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
             />
           )}
         </aside>
+      )}
+      {exportOpen !== false && (
+        <ExportDialog
+          path={path}
+          manifest={manifest}
+          binder={binder}
+          counts={counts}
+          startWith={exportOpen}
+          flush={async () => {
+            await handle.current?.flush()
+            await flushAll()
+          }}
+          onSavePrefs={(prefs) => saveSettings({ ...manifest, export: prefs })}
+          onClose={() => setExportOpen(false)}
+        />
       )}
       {settingsOpen && (
         <SettingsDialog

@@ -115,6 +115,8 @@ export interface Manifest {
   settings: ProjectSettings
   /** Primary language of the manuscript; translations are added in phase 5. */
   languages: LanguageInfo[]
+  /** Export choices remembered from the last export (phase 4). */
+  export?: ExportPrefs
 }
 
 export interface DocFile {
@@ -345,3 +347,50 @@ export interface BackupStatus {
   projects: Record<string, ProjectBackupStatus>
   folder: string
 }
+
+// ---------- export (phase 4) ----------
+
+export type ExportFormat = 'docx' | 'pdf' | 'epub' | 'fb2'
+
+export interface ExportPrefs {
+  format: ExportFormat
+  /** 'project' = the project's own text and page settings (what the page view shows); 'smf' = Standard Manuscript Format. */
+  look: 'project' | 'smf'
+  /** Font for Standard Manuscript Format. */
+  smfFont: 'Times New Roman' | 'Courier New'
+  titlePage: boolean
+  partTitles: boolean
+  chapterTitles: boolean
+  sceneTitles: boolean
+  /** Printed between scenes of the same chapter (project look). SMF always uses "#". */
+  separator: string
+  /** Author name for the title page and book metadata (falls back to the project's author). */
+  author: string
+  /** Name, address, e-mail… printed at the top left of a Standard Manuscript Format title page. */
+  contact: string
+}
+
+export const DEFAULT_EXPORT_PREFS: ExportPrefs = {
+  format: 'docx',
+  look: 'project',
+  smfFont: 'Times New Roman',
+  titlePage: true,
+  partTitles: true,
+  chapterTitles: true,
+  sceneTitles: false,
+  separator: '* * *',
+  author: '',
+  contact: ''
+}
+
+export interface ExportRequest {
+  prefs: ExportPrefs
+  /** Binder items to include. Items not listed are skipped, but their children are still looked at. */
+  ids: string[]
+  /** Folder to suggest in the save dialog. */
+  defaultDir?: string
+  /** Where to save without asking (used by tests). */
+  filePath?: string
+}
+
+export type ExportResult = { ok: true; path: string; words: number } | { ok: false; canceled?: boolean; error?: string }

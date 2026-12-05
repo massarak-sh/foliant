@@ -281,6 +281,61 @@ async function waitSaved(page) {
   await shot(page, '4-settings')
   await page.click('[data-testid=settings-dialog] >> text=Cancel')
 
+  step('export: PDF through the dialog (matches the page view), then DOCX, EPUB, FB2')
+  const exportDir = path.join(tmp, 'export')
+  fs.mkdirSync(exportDir)
+  // Answer the native save dialog automatically.
+  await app.evaluate(({ dialog }, dir) => {
+    dialog.showSaveDialog = async (_w, o) => ({ canceled: false, filePath: dir + '/' + o.defaultPath.split(/[\\/]/).pop() })
+  }, exportDir)
+  await page.click('[data-testid=open-export]')
+  await page.waitForSelector('[data-testid=export-dialog]')
+  await page.click('[data-testid=export-format-pdf]')
+  await page.fill('[data-testid=export-author]', 'Ksenia Example')
+  await shot(page, '8-export')
+  await page.click('[data-testid=export-scope-some]')
+  await page.waitForSelector('[data-testid=export-tree] input[type=checkbox]')
+  await page.click('[data-testid=export-look-smf]')
+  await page.waitForSelector('[data-testid=export-contact]')
+  await shot(page, '8b-export-choose')
+  await page.click('[data-testid=export-look-project]')
+  await page.click('[data-testid=export-scope-all]')
+  await page.click('[data-testid=export-run]')
+  await page.waitForSelector('[data-testid=export-result]', { timeout: 60000 })
+  assert.match(await page.textContent('[data-testid=export-result]'), /Exported .* words to The Long Winter\.pdf/)
+  const pdfFile = path.join(exportDir, 'The Long Winter.pdf')
+  const pdfHead = fs.readFileSync(pdfFile).subarray(0, 5).toString()
+  assert.equal(pdfHead, '%PDF-')
+  if (require('node:child_process').spawnSync('which', ['pdffonts']).status === 0) {
+    const fonts = require('node:child_process').execFileSync('pdffonts', [pdfFile]).toString()
+    assert.match(fonts, /EBGaramond/i, 'the PDF embeds EB Garamond')
+    const info = require('node:child_process').execFileSync('pdfinfo', [pdfFile]).toString()
+    assert.match(info, /Page size:\s+59[45]\.\d+ x 841\.\d+/, 'A4 pages')
+    const text = require('node:child_process').execFileSync('pdftotext', ['-layout', pdfFile, '-']).toString()
+    assert.ok(text.includes('The Long Winter') && text.includes('Ksenia Example'), 'title page')
+    assert.ok(/\n\s+2\s*\n/.test(text), 'page numbers at the bottom')
+  }
+  // The manuscript format choice is remembered in the project.
+  const man = JSON.parse(fs.readFileSync(path.join(projectPath, 'foliant.json'), 'utf8'))
+  assert.equal(man.export.format, 'pdf')
+  assert.equal(man.export.author, 'Ksenia Example')
+  await page.click('[data-testid=export-dialog] >> text=Done')
+  for (const format of ['docx', 'epub', 'fb2', 'pdf']) {
+    for (const look of format === 'docx' || format === 'pdf' ? ['project', 'smf'] : ['project']) {
+      const filePath = path.join(exportDir, `book-${look}.${format}`)
+      const r = await page.evaluate(
+        ([p, req]) => window.foliant.exportProject(p, req),
+        [projectPath, { prefs: { ...man.export, format, look, contact: 'Ksenia Example\nkraków' }, ids: binder.manuscript.flatMap(function f(i) { return [i.id, ...i.children.flatMap(f)] }), filePath }]
+      )
+      assert.ok(r.ok, `${format}/${look}: ${r.error}`)
+      assert.ok(fs.statSync(filePath).size > 500, `${format} file written`)
+    }
+  }
+  if (require('node:child_process').spawnSync('which', ['pdftotext']).status === 0) {
+    const smf = require('node:child_process').execFileSync('pdftotext', ['-layout', path.join(exportDir, 'book-smf.pdf'), '-']).toString()
+    assert.match(smf, /Example \/ THE LONG WINTER \/ 1/, 'manuscript header; the title page is not counted')
+  }
+
   step('backups: back up now, then restore a backup as a separate copy')
   await page.click('[data-testid=open-settings]')
   await page.click('[data-testid=settings-backups]')
@@ -347,7 +402,8 @@ async function waitSaved(page) {
   await app.close()
 
   console.log('\nAll end-to-end checks passed.')
-  fs.rmSync(tmp, { recursive: true, force: true })
+  if (process.env.KEEP) console.log('kept', tmp)
+  else fs.rmSync(tmp, { recursive: true, force: true })
 })().catch((e) => {
   console.error(e)
   process.exit(1)
