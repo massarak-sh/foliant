@@ -2,7 +2,7 @@
 
 A calm, reliable writing app for fiction. One window, projects in tabs, a binder you can reshape freely, and saving you never have to think about.
 
-> Status: **phase 2**: writing, binder, crash-safe saving, snapshots, word counts, real pages, automatic backups and upload to Google Drive. Comments, the notes pane, export and Scrivener import come in the next phases.
+> Status: **phase 3**: writing, binder, crash-safe saving, snapshots, real pages, automatic backups and Google Drive, word-count statistics over time, comments and notes. Export and Scrivener import come in the next phases.
 
 ---
 
@@ -39,18 +39,25 @@ You only need this if you want to run the newest unreleased code.
 - **Tabs**: each open project is a tab at the top; the house icon opens or creates more.
 - **Binder** (left): your manuscript, plus a Trash at the bottom.
   - **+ Chapter / + Scene / + Section** add an item where you'd expect: a new scene goes after the selected scene, or inside the selected chapter.
-  - **Drag** items to move them. Drop on the top or bottom edge of an item to put it before or after; drop in the middle to put it *inside*.
+  - **Drag** items to move them. Drop on the top or bottom edge of an item to put it before or after; drop in the middle to put it *inside*. Drop in the empty space below the last item to make it the very last one (a scene goes to the end of the last chapter).
+  - **Click a chapter** (or a part, or anything with items inside) to see all its scenes one after another, each on its own pages, and write in any of them. Click a scene's name above its pages, or the scene in the binder, to open just that scene.
   - **Right-click** an item to rename it, **turn it into** a part, chapter, section, scene or folder (any time, in any direction), indent or outdent it, or move it to the trash.
   - Keyboard: **F2** renames, **Tab / Shift+Tab** indent and outdent, **Delete** moves to trash, arrow keys move around.
   - Any item can contain text *and* other items, so a chapter can have its own opening text and scenes inside it.
 - **Writing**: formatting toolbar on top: bold, italic, underline, strikethrough, highlight, alignment, headings, block quote, and a scene break (`* * *`). Typing `--` gives an em dash (—).
 - **Real pages**: you write on actual sheets of the paper size you chose (A4 by default) with its margins. When a page is full, the text continues on the next sheet, splitting paragraphs line by line like a printed book, and every page has its number. Zoom is in the toolbar; *Fit width* scales the page to your window.
 - **Default text style**: EB Garamond 12 pt, line spacing 1.1. Change it in **⚙ Project settings**. The setting belongs to the project and later on export will use it too. A *Standard Manuscript Format* preset is ready for the export phase.
-- **Right sidebar**: switch between **Snapshots** and **Reference** at its top; the small panel icon hides or shows it.
-- **Snapshots**: **Ctrl+5** or the **Snapshot** button saves a copy of the current scene. In the **Snapshots** panel you can **Compare** a snapshot with the current text (added words in green, removed in red, or side by side), **Restore** it, rename it or delete it. Restoring always takes a snapshot of the current text first, so nothing is ever lost.
-- **Quick reference**: right-click any scene → **Open as quick reference** to keep it visible on the right while you write another.
-- **Counts** (bottom bar): words and characters in this scene, the whole manuscript, and **Today: +added −removed (net)** plus **This session**. Each scene is compared with how it was at the start of the day (or session), so typos you fix, half-typed words caught by an autosave, or a sentence you write and delete again don't count as cut words. Replacing a word counts as one removed and one added. Daily totals are saved in the project, ready for the history charts coming later. You can set a daily goal in settings.
-- **Ctrl+S** isn't needed, but it works: it confirms everything is saved.
+- **Right sidebar**: switch between **Comments**, **Notes** and **Snapshots** at its top; the small panel icon hides or shows it.
+- **Snapshots**: **Ctrl+5** or **Take snapshot now** in the Snapshots panel saves a copy of the current scene. In the **Snapshots** panel you can **Compare** a snapshot with the current text (added words in green, removed in red, or side by side), **Restore** it, rename it or delete it. Restoring always takes a snapshot of the current text first, so nothing is ever lost.
+- **Quick reference**: right-click any scene → **Open as quick reference**. It opens read-only in a small separate window that stays above Foliant; move it wherever you like, open several, and switch scenes in its list.
+- **Counts** (bottom bar): words and characters in this scene (or *"12 of 840 words"* when text is selected), the whole manuscript, **Today: +added −removed (net)** and **Session: +added −removed (net)**. Each scene is compared with how it was at the start of the day (or session), so typos you fix, half-typed words caught by an autosave, or a sentence you write and delete again don't count as cut words. Replacing a word counts as one removed and one added. You can set a daily goal in settings.
+- **Statistics**: click any count in the bottom bar, or the chart icon above the page.
+  - **History**: today, this session, the last 7 days, this month, your daily average, your streak and best day; a chart of words written (green, up) and cut (red, down) per day for 2 weeks, a month, 3 months, or per week for a year; and a chart of how long the manuscript was on each day. Hover for exact numbers, or open *Show as a table*.
+  - **Sessions**: every writing session (from opening the project to closing it) with its time, length, words written, cut and net.
+  - **By chapter**: words and characters of every part, chapter and scene, with its share of the book.
+- **Comments**: select some text and click **Comment** in the toolbar (or press **Ctrl+Alt+M**), then type. The text gets a soft orange highlight; clicking it shows the comment in the **Comments** panel, and clicking the quote in the panel jumps to the text. **Resolve** hides the highlight but keeps the comment (*Show resolved*); the bin deletes it (Ctrl+Z in the text brings it back). Comments never count as words. If the commented text is deleted, the comment stays in the panel under *On text that was deleted* until you delete it.
+- **Notes**: the **Notes** panel has one notes page for each binder item (*This item*) and one for the whole book (*Whole project*), for characters, research, to-dos, anything. It saves by itself. If you don't use it, it stays out of the way.
+- **Save** (next to ⚙ above the page) or **Ctrl+S** isn't needed, but it works whenever you want reassurance: it writes everything (text, comments, notes) to disk and confirms.
 
 ## How saving works (why you won't lose text)
 
@@ -69,28 +76,28 @@ On top of that:
 
 ## Backups
 
-Inside a project, click **Backups** next to the ⚙ settings button above the page (or the backup status in the bottom bar, or **Backup settings…** in Project settings). The settings are the same for all projects.
+Inside a project, open **⚙ Project settings → Backups** (or click the backup status in the bottom bar). The backup settings are the same for all projects.
 
 - **Automatic**: every 30 minutes while a project is open, and again when you close it or quit Foliant, Foliant packs the *whole* project (text, binder, snapshots, settings, word history) into one zip file. If nothing changed since the last one, it doesn't make a new one.
 - **Checked**: each zip is read back and unpacked in memory, and every file inside is compared with the original before Foliant counts it as a backup.
-- **Where**: `Documents\Foliant Backups\<project name>\`, one zip per backup, named with the date and time, e.g. `The Long Winter 2026-12-04 18-30-05.zip`. You can choose another folder (another disk or a USB stick is even safer).
-- **How many**: the newest 25, plus one per day for the last 30 days. Both numbers can be changed.
+- **Where**: `Documents\Foliant Backups\<project name>\`, one zip per backup, named with the date and time, e.g. `Foliant backup - The Long Winter 2026-12-04 18-30-05.zip`. You can choose another folder (another disk or a USB stick is even safer).
+- **How many**: the newest 25 (you can change the number). Older ones are deleted.
 - **Back up now** makes one immediately.
 - **Restoring** never overwrites anything: **Restore…** next to a backup makes a *separate copy* of the project as it was then (called “… (restored 4 Dec 2026)”) and opens it in a new tab, so you can compare and copy back what you need. **Restore from a backup…** on the Home tab does the same for any backup zip, for example one downloaded from Google Drive.
 - A backup zip is just a zipped project folder. Even without Foliant, you can unzip it and read the text.
 
 ### Google Drive, the easy way: Drive for desktop
 
-If **Google Drive for desktop** is installed (<https://www.google.com/drive/download/>), the Backups window offers **Use my Google Drive folder**. Backups are then written to `G:\My Drive\Foliant Backups` (or wherever your Drive folder is), and Google copies each new one to the cloud by itself. There's nothing to set up in Google and no sign-ins in Foliant. Each zip appears in the folder in one step, already complete and checked, so Drive never uploads a half-written backup.
+If **Google Drive for desktop** is installed (<https://www.google.com/drive/download/>), Project settings → Backups offers **Use my Google Drive folder**. Backups are then written to `G:\My Drive\Foliant Backups` (or wherever your Drive folder is), and Google copies each new one to the cloud by itself. There's nothing to set up in Google and no sign-ins in Foliant. Each zip appears in the folder in one step, already complete and checked, so Drive never uploads a half-written backup.
 
 ### Google Drive, the advanced way: direct upload
 
-Without Drive for desktop, Foliant can upload through Google's API. Tick **Upload every new backup through Google's API** in the Backups window and connect your Google account. From then on, every new backup is also uploaded to a folder called **Foliant Backups** in your Drive (one subfolder per project). Foliant talks to Google directly. The Google Drive app is not needed.
+Without Drive for desktop, Foliant can upload through Google's API. Tick **Upload every new backup through Google's API** in Project settings → Backups and connect your Google account. From then on, every new backup is also uploaded to a folder called **Foliant Backups** in your Drive (one subfolder per project). Foliant talks to Google directly. The Google Drive app is not needed.
 
 - Foliant asks Google only for permission to **see and change the files Foliant itself created**. It can't see anything else in your Drive.
 - Each upload is checked: Google's checksum of the uploaded file must match the one on your computer.
 - If you are offline, backups wait and are uploaded later (also after a restart). The bottom bar shows **Drive ✓** when the newest backup is on Drive.
-- Drive keeps the newest 25 plus one per day for 60 days. Older ones go to the Drive trash (Google empties it after 30 days).
+- Drive keeps the newest 25. Older ones go to the Drive trash (Google empties it after 30 days).
 - Your Google sign-in is stored encrypted by Windows for your user account. **Disconnect** removes it and tells Google to forget it.
 
 ### Setting up Google Drive (once)
@@ -107,7 +114,7 @@ Google lets only registered apps upload to a Drive. Foliant isn't a published ap
 5. Left menu **Audience** → under **Test users** click **Add users** and add your own Gmail address → **Save**.
 6. Left menu **Data access** → **Add or remove scopes** → find `.../auth/drive.file` (“See, edit, create and delete only the specific Google Drive files you use with this app”), tick it → **Update** → **Save**.
 7. Left menu **Clients** → **Create client** → Application type **Desktop app**, name `Foliant` → **Create**. A window shows the **Client ID** and **Client secret**. Keep it open (or download the JSON).
-8. In Foliant: **Backups** → tick **Upload every new backup to my Google Drive** → paste the **Client ID** and **Client secret** → **Connect Google Drive…**.
+8. In Foliant: **⚙ Project settings → Backups** → tick **Upload every new backup to my Google Drive** → paste the **Client ID** and **Client secret** → **Connect Google Drive…**.
 9. Your browser opens. Choose your account. Google will warn **“Google hasn't verified this app”**. That's expected, because it's your own app: click **Continue**, allow access, and you'll see *“Foliant is connected to Google Drive.”* Go back to Foliant.
 
 **About the weekly sign-in.** While the app is in Google's *Testing* mode, Google asks you to sign in again every 7 days. Foliant tells you in the bottom bar (**Drive: sign in**), keeps making local backups in the meantime, and uploads everything once you click **Sign in again…**. To stop the weekly sign-in, go to **Audience** and click **Publish app** → **In production**. The `drive.file` permission isn't on Google's “sensitive” list, so no review is needed. Google may ask for a homepage and privacy-policy link before it enables that button. If it stays greyed out, Testing mode works fine. You just sign in once a week.
@@ -128,8 +135,10 @@ My Novel.foliant/
   binder.json           the binder tree: manuscript and trash
   docs/<id>.json        the text of each item
   snapshots/<id>/…      snapshots of each item
-  stats/days.json       words added / removed per day and the manuscript total
-  notes/, comments/     reserved for the notes pane and comments (phase 3)
+  stats/days.json       words added / removed per day and the manuscript length
+  stats/sessions.json   one line per writing session
+  comments/<id>.json    the comments of each item (the highlighted spans are marks in docs/<id>.json)
+  notes/<id>.json       notes of each item; notes/project.json for the whole project
   .journal/             the safety journal (normally empty)
   .backups/             rolling copies of previous versions
 ```
@@ -140,7 +149,7 @@ Translations (phase 5) will live next to the original as `docs/<id>@<lang>.json`
 
 1. ✅ Editor, binder, crash-safe saving, snapshots, counts, real pages
 2. ✅ Automatic project backups and upload to Google Drive (through Google's API, no Drive app needed)
-3. Count history over time, comments, notes pane
+3. ✅ Count history over time, sessions, comments, notes pane
 4. Export: DOCX, PDF, EPUB, FB2, standard manuscript format, whole book or chosen parts
 5. Scrivener import, side-by-side language versions
 

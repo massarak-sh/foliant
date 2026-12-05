@@ -105,7 +105,8 @@ export class BackupManager {
     this.settingsCache = {
       ...structuredClone(DEFAULT_BACKUP_SETTINGS),
       ...s,
-      drive: { ...DEFAULT_BACKUP_SETTINGS.drive, ...s.drive }
+      drive: { ...DEFAULT_BACKUP_SETTINGS.drive, ...s.drive, keepDailyDays: 0 },
+      keepDailyDays: 0
     }
     return this.settingsCache
   }
@@ -115,13 +116,14 @@ export class BackupManager {
       ...s,
       everyMinutes: clamp(s.everyMinutes, 5, 24 * 60, 30),
       keepLast: clamp(s.keepLast, 1, 1000, 25),
-      keepDailyDays: clamp(s.keepDailyDays, 0, 3650, 30),
+      // Only the newest N are kept (the old "one a day for N days" option was removed).
+      keepDailyDays: 0,
       drive: {
         ...s.drive,
         clientId: s.drive.clientId.trim(),
         clientSecret: s.drive.clientSecret.trim(),
         keepLast: clamp(s.drive.keepLast, 1, 1000, 25),
-        keepDailyDays: clamp(s.drive.keepDailyDays, 0, 3650, 60)
+        keepDailyDays: 0
       }
     }
     await writeJsonVerified(this.settingsFile, clean)
@@ -208,7 +210,7 @@ export class BackupManager {
         }
         await fs.mkdir(dir, { recursive: true })
         const now = new Date()
-        const base = `${safeName(store.manifest.title)} ${fileStamp(now)}`
+        const base = `Foliant backup - ${safeName(store.manifest.title)} ${fileStamp(now)}`
         let name = `${base}.zip`
         for (let i = 2; await exists(path.join(dir, name)); i++) name = `${base}-${i}.zip`
         const file = path.join(dir, name)

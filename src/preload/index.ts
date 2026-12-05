@@ -5,7 +5,11 @@ import type {
   BackupStatus,
   DriveState,
   BinderFile,
+  CommentsFile,
   DocFile,
+  NoteFile,
+  SessionRecord,
+  StatsFile,
   Manifest,
   OpenedProject,
   RecentProject,
@@ -38,6 +42,15 @@ const api = {
   saveDoc: (p: string, id: string, content: RichDoc, t?: number) => call<SaveResult>('doc:save', p, id, content, t),
   /** Fire-and-forget copy of the text being typed, kept until the next real save (crash insurance). */
   stageDoc: (p: string, id: string, content: RichDoc, t: number) => ipcRenderer.send('doc:stage', p, id, content, t),
+
+  /** Opens a scene read-only in a small separate window. */
+  openQuickRef: (p: string, id: string) => call<void>('quickref:open', p, id),
+  loadComments: (p: string, id: string) => call<CommentsFile>('comments:load', p, id),
+  saveComments: (p: string, id: string, f: CommentsFile) => call<void>('comments:save', p, id, f),
+  /** `id` is a binder item id, or 'project' for the project's own notes. */
+  loadNote: (p: string, id: string) => call<NoteFile>('note:load', p, id),
+  saveNote: (p: string, id: string, content: RichDoc) => call<NoteFile>('note:save', p, id, content),
+  getStats: (p: string) => call<{ stats: StatsFile; sessions: SessionRecord[] }>('stats:get', p),
 
   listSnapshots: (p: string, id: string) => call<SnapshotMeta[]>('snap:list', p, id),
   createSnapshot: (p: string, id: string, name: string) => call<SnapshotMeta>('snap:create', p, id, name),

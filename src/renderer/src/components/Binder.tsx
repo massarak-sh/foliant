@@ -9,6 +9,8 @@ import {
   makeItem,
   moveItem,
   moveToArea,
+  moveToManuscriptEnd,
+  siblingsOf,
   moveUpDown,
   outdent,
   totalWords,
@@ -84,6 +86,7 @@ export function Binder({ binder, counts, selected, onSelect, onChange, onEmptyTr
   const [menu, setMenu] = useState<Menu | null>(null)
   const [drop, setDrop] = useState<{ id: string; pos: DropPosition } | null>(null)
   const [trashOpen, setTrashOpen] = useState(false)
+  const [endDrop, setEndDrop] = useState(false)
   const dragId = useRef<string | null>(null)
 
   useEffect(() => {
@@ -147,12 +150,21 @@ export function Binder({ binder, counts, selected, onSelect, onChange, onEmptyTr
     return out
   }
 
+  /** Where a drop on this row would go. The last item of a list gets a bigger "after" zone. */
+  const dropPos = (e: React.DragEvent, it: BinderItem): DropPosition => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    const y = (e.clientY - r.top) / r.height
+    const loc = locate(binder, it.id)
+    const isLast = !!loc && loc.index === siblingsOf(binder, it.id).length - 1 && (it.collapsed || it.children.length === 0)
+    if (y < 0.28) return 'before'
+    if (y > (isLast ? 0.55 : 0.72)) return 'after'
+    return 'inside'
+  }
+
   const onDragOver = (e: React.DragEvent, it: BinderItem): void => {
     if (!dragId.current || dragId.current === it.id) return
     e.preventDefault()
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    const y = (e.clientY - r.top) / r.height
-    const pos: DropPosition = y < 0.28 ? 'before' : y > 0.72 ? 'after' : 'inside'
+    const pos = dropPos(e, it)
     if (drop?.id !== it.id || drop.pos !== pos) setDrop({ id: it.id, pos })
   }
 
@@ -161,7 +173,8 @@ export function Binder({ binder, counts, selected, onSelect, onChange, onEmptyTr
     const id = dragId.current
     dragId.current = null
     setDrop(null)
-    if (id && drop) onChange(moveItem(binder, id, it.id, drop.pos))
+    // Work the position out from the drop itself (the highlight state can lag behind the mouse).
+    if (id && id !== it.id) onChange(moveItem(binder, id, it.id, dropPos(e, it)))
   }
 
   const row = (it: BinderItem, depth: number, area: Area): React.JSX.Element => {
@@ -192,6 +205,7 @@ export function Binder({ binder, counts, selected, onSelect, onChange, onEmptyTr
           onDragEnd={() => {
             dragId.current = null
             setDrop(null)
+            setEndDrop(false)
           }}
           onDragOver={(e) => onDragOver(e, it)}
           onDragLeave={() => drop?.id === it.id && setDrop(null)}
@@ -361,6 +375,24 @@ export function Binder({ binder, counts, selected, onSelect, onChange, onEmptyTr
       <div className="binder-tree">
         {areaHeader('manuscript')}
         <ul role="tree">{binder.manuscript.map((it) => row(it, 0, 'manuscript'))}</ul>
+        <div
+          className={`binder-end-drop ${endDrop ? 'on' : ''}`}
+          data-testid="binder-end-drop"
+          onDragOver={(e) => {
+            if (!dragId.current) return
+            e.preventDefault()
+            if (!endDrop) setEndDrop(true)
+            if (drop) setDrop(null)
+          }}
+          onDragLeave={() => setEndDrop(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            const id = dragId.current
+            dragId.current = null
+            setEndDrop(false)
+            if (id) onChange(moveToManuscriptEnd(binder, id))
+          }}
+        />
         <div className="trash-block">
           {areaHeader(
             'trash',

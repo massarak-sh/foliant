@@ -148,6 +148,8 @@ export interface DayStats {
   removed: number
   /** Project manuscript total at the last save of the day. */
   total: number
+  /** Manuscript characters (with spaces) at the last save of the day. */
+  chars?: number
   /**
    * Per scene: [added, removed] comparing the text as it was at the start of the day with now.
    * Kept only for the current day (dropped once the day is over).
@@ -162,6 +164,48 @@ export interface StatsFile {
   days: Record<string, DayStats>
 }
 
+/** One writing session: from opening the project to closing it. Only sessions with changes are kept. */
+export interface SessionRecord {
+  /** ISO time of the first change in the session. */
+  start: string
+  /** ISO time of the last change. */
+  end: string
+  added: number
+  removed: number
+}
+
+export interface SessionsFile {
+  formatVersion: number
+  sessions: SessionRecord[]
+}
+
+/** A comment on a stretch of text. The anchor is a `comment` mark with the same id inside the doc. */
+export interface CommentRecord {
+  id: string
+  text: string
+  /** The commented text when the comment was made (shown if that text is later deleted). */
+  quote: string
+  created: string
+  modified: string
+  resolved?: boolean
+  /** Deleted by the user. Kept so that restoring an older snapshot brings the comment back too. */
+  deleted?: boolean
+}
+
+export interface CommentsFile {
+  formatVersion: number
+  docId: string
+  comments: CommentRecord[]
+}
+
+/** Notes attached to a binder item (notes/<id>.json) or to the whole project (notes/project.json). */
+export interface NoteFile {
+  formatVersion: number
+  id: string
+  content: RichDoc
+  modified: string
+}
+
 /** What the renderer receives when a project opens. */
 export interface OpenedProject {
   path: string
@@ -170,6 +214,7 @@ export interface OpenedProject {
   /** Word counts per doc id, so totals are known without opening each doc. */
   counts: Record<string, { words: number; chars: number }>
   stats: StatsFile
+  sessions: SessionRecord[]
   /** Documents whose unsaved edits were recovered from the journal on open. */
   recovered: string[]
 }
@@ -236,9 +281,9 @@ export interface BackupSettings {
   everyMinutes: number
   /** Also back up when a project is closed or the app quits. */
   onClose: boolean
-  /** Keep the newest N backups of each project… */
+  /** Keep the newest N backups of each project. */
   keepLast: number
-  /** …plus the newest backup of each day for this many days. */
+  /** No longer used (always 0); older versions also kept one backup a day for this many days. */
   keepDailyDays: number
   drive: DriveSettings
 }
@@ -259,8 +304,8 @@ export const DEFAULT_BACKUP_SETTINGS: BackupSettings = {
   everyMinutes: 30,
   onClose: true,
   keepLast: 25,
-  keepDailyDays: 30,
-  drive: { enabled: false, clientId: '', clientSecret: '', keepLast: 25, keepDailyDays: 60 }
+  keepDailyDays: 0,
+  drive: { enabled: false, clientId: '', clientSecret: '', keepLast: 25, keepDailyDays: 0 }
 }
 
 export interface BackupInfo {

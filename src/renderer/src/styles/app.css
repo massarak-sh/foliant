@@ -317,3 +317,101 @@ select.block { width: 100%; }
 .welcome-footer { display: flex; gap: 6px; margin-top: 36px; padding-left: 4px; }
 .setup-box.row { display: flex; }
 .hint.ok-text { display: flex; align-items: center; gap: 5px; font-weight: 400; }
+
+/* ---------- phase 3: comments, notes, statistics ---------- */
+:root { --comment-bg: rgb(255 159 10 / 16%); --comment-line: rgb(230 140 0 / 75%); --comment-active: rgb(255 159 10 / 34%); }
+.page-text .comment { background: var(--comment-bg); border-bottom: 2px solid rgb(255 159 10 / 45%); border-radius: 1px; cursor: pointer; }
+.side-head .segmented button { padding: 0 4px; }
+.panel-sub { font-size: 11px; font-weight: 600; color: var(--muted); margin-top: 4px; }
+.comment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.comment-card { background: var(--panel); border-radius: 10px; padding: 9px 10px 6px; box-shadow: var(--shadow-sm); border-left: 3px solid rgb(255 159 10 / 55%); }
+.comment-card.active { box-shadow: 0 0 0 1.5px var(--comment-line), var(--shadow-sm); }
+.comment-card.resolved { opacity: .7; border-left-color: var(--line); }
+.comment-quote { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 0 0 4px; font-family: 'EB Garamond', Georgia, serif; font-size: 14px; font-style: italic; color: var(--ink-2); cursor: pointer; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.comment-quote:disabled { cursor: default; text-decoration: line-through; color: var(--muted); }
+.comment-quote:hover:not(:disabled) { color: var(--ink); }
+.comment-text { width: 100%; resize: none; border: 0; outline: none; background: transparent; padding: 2px 0; line-height: 1.45; font-size: 13px; overflow: hidden; }
+.comment-text::placeholder { color: var(--muted); }
+.comment-foot { display: flex; align-items: center; gap: 4px; }
+.comment-foot .btn.small { height: 22px; padding: 0 6px; }
+
+.panel.notes { flex: 1; min-height: 0; }
+.small-seg { align-self: flex-start; }
+.note-page { flex: 1; min-height: 260px; background: #fff; border-radius: 10px; box-shadow: var(--shadow-sm); padding: 12px 14px; overflow: auto; cursor: text; }
+.note-page.loading { opacity: .5; }
+.note-prose { outline: none; min-height: 100%; font-size: 13.5px; line-height: 1.5; color: var(--ink); }
+.note-prose p { margin: 0 0 .5em; }
+.note-prose h3 { font-size: 14px; margin: .6em 0 .3em; }
+.note-prose ul, .note-prose ol { padding-left: 1.3em; margin: 0 0 .5em; }
+.note-prose mark { background: #fff3a3; color: inherit; }
+.note-prose a { color: var(--accent); }
+.note-prose p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--muted); float: left; height: 0; pointer-events: none; }
+.note-status { min-height: 16px; padding-left: 2px; }
+
+.sb-btn { border: 0; background: transparent; padding: 2px 6px; margin: 0 -6px; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; }
+.sb-btn:hover { background: var(--hover); }
+
+.modal.stats { width: min(980px, 100%); height: min(820px, 100%); display: flex; flex-direction: column; gap: 10px; }
+.stats-head { display: flex; align-items: center; gap: 16px; }
+.stats-head h3 { margin: 0; }
+.tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.tile { background: var(--sidebar); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.tile-label { font-size: 11px; font-weight: 600; color: var(--muted); }
+.tile-value { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; margin: 2px 0; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-sub { font-size: 11px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
+.stats-range { margin-top: 4px; }
+.chart-title { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.legend { display: flex; gap: 14px; font-size: 11.5px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.plus-bg { background: var(--plus); }
+.minus-bg { background: var(--minus); }
+.chart { position: relative; flex: none; }
+.chart svg { display: block; overflow: visible; }
+.chart .grid { stroke: rgb(0 0 0 / 7%); stroke-width: 1; }
+.chart .axis { stroke: rgb(0 0 0 / 22%); stroke-width: 1; }
+.chart .tick { font-size: 10.5px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.chart .bar-plus { fill: var(--plus); }
+.chart .bar-minus { fill: var(--minus); }
+.chart .hover-band { fill: rgb(0 0 0 / 4%); }
+.chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .line-area { fill: var(--accent); opacity: .1; }
+.chart .line-dot { fill: var(--accent); stroke: #fff; stroke-width: 2; }
+.chart .end-label { font-size: 11px; font-weight: 600; fill: var(--ink-2); }
+.chart .crosshair { stroke: rgb(0 0 0 / 25%); stroke-width: 1; }
+.chart-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.chart-tip { position: absolute; width: 160px; pointer-events: none; background: rgb(255 255 255 / 96%); border-radius: 8px; box-shadow: var(--shadow); padding: 8px 10px; font-size: 11.5px; display: grid; gap: 3px; z-index: 2; }
+.chart-tip div { display: flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.day-table summary { cursor: pointer; color: var(--accent); font-size: 12px; font-weight: 500; }
+.table-scroll { overflow: auto; flex: 1; min-height: 0; }
+.stats-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 12.5px; margin-top: 6px; }
+.stats-table th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
+.stats-table td { padding: 5px 8px; border-bottom: 1px solid var(--line-2); }
+.stats-table th:not(:first-child), .stats-table td:not(:first-child) { text-align: right; }
+.stats-table tr.parent td:first-child { font-weight: 600; }
+.stats-table tfoot td { font-weight: 600; border-top: 1px solid var(--line); border-bottom: 0; }
+.share { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.share-bar { width: 70px; height: 4px; background: rgb(0 0 0 / 7%); border-radius: 2px; overflow: hidden; display: inline-block; }
+.share-bar span { display: block; height: 100%; background: var(--accent); }
+.pad { padding: 30px; }
+.statusbar > * { flex-shrink: 0; }
+.statusbar > [data-testid=doc-count] { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.binder-end-drop { flex: 1; min-height: 28px; position: relative; }
+.binder-end-drop.on::before { content: ''; position: absolute; left: 8px; right: 8px; top: 0; height: 2px; background: var(--accent); border-radius: 2px; }
+.settings-head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.settings-head h3 { margin: 0; }
+.backups-embedded label.inline input { width: 64px; }
+.editor-scroll.multi { cursor: default; }
+.editor-embedded { position: relative; }
+.chapter-part { margin-bottom: 28px; }
+.chapter-part .part-title { display: block; margin: 0 auto 8px; border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; padding: 2px 8px; border-radius: 6px; }
+.chapter-part .part-title:hover { background: var(--hover); color: var(--ink); }
+.chapter-part.focused .part-title { color: var(--accent); }
+.quickref-window { height: 100%; display: flex; flex-direction: column; background: var(--sidebar); }
+.quickref-bar { padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.quickref-bar select { width: 100%; }
+.quickref-scroll { flex: 1; overflow: auto; padding: 12px; }
+.quickref-window .ref-text .comment { background: var(--comment-bg); }
+.modal.settings .backups-embedded label.inline input { width: 64px; }
+.statusbar > [data-testid=doc-count] { flex-shrink: 0; }
+.statusbar > .sb-shrink { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

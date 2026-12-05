@@ -8,5 +8,11 @@ import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import './styles/app.css'
 import { App } from './App'
+import { QuickRefWindow } from './components/QuickRef'
 
-createRoot(document.getElementById('root')!).render(<App />)
+// The same page also serves the small quick-reference windows (#quickref?project=…&id=…).
+const hash = window.location.hash
+const q = hash.startsWith('#quickref?') ? new URLSearchParams(hash.slice('#quickref?'.length)) : null
+createRoot(document.getElementById('root')!).render(
+  q ? <QuickRefWindow projectPath={q.get('project') ?? ''} initialId={q.get('id') ?? ''} /> : <App />
+)

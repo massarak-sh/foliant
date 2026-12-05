@@ -3,59 +3,84 @@ import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import TextAlign from '@tiptap/extension-text-align'
 import Highlight from '@tiptap/extension-highlight'
-import type { BinderFile, RichDoc, TextStyle } from '../../../shared/types'
+import type { OpenedProject } from '../../../shared/types'
 import { allItems, findItem } from '../../../shared/binder'
 import { api } from '../api'
+import { cleanError } from '../App'
+import { CommentMark } from '../editor/comments'
 
-interface Props {
-  projectPath: string
-  binder: BinderFile
-  id: string | null
-  currentId: string | null
-  style: TextStyle
-  onPick: (id: string) => void
-}
-
-/** Read-only view of another scene, to look at while writing. */
-export function QuickRef({ projectPath, binder, id, currentId, style, onPick }: Props): React.JSX.Element {
-  const [content, setContent] = useState<RichDoc | null>(null)
+/**
+ * Quick reference: a small separate window showing another scene, read-only, to look at while
+ * writing. Opened from the binder (right-click → Open as quick reference).
+ */
+export function QuickRefWindow({ projectPath, initialId }: { projectPath: string; initialId: string }): React.JSX.Element {
+  const [project, setProject] = useState<OpenedProject | null>(null)
+  const [id, setId] = useState(initialId)
+  const [error, setError] = useState<string | null>(null)
+  const [version, setVersion] = useState(0)
   const editor = useEditor({
-    extensions: [StarterKit.configure({ link: false }), TextAlign.configure({ types: ['heading', 'paragraph'] }), Highlight],
+    extensions: [StarterKit.configure({ link: false }), TextAlign.configure({ types: ['heading', 'paragraph'] }), Highlight, CommentMark],
     editable: false,
-    content: null
+    content: null,
+    editorProps: { attributes: { 'data-testid': 'quickref-text' } }
   })
 
+  // Re-read the project and the text whenever the window comes to the front, so it is never stale.
   useEffect(() => {
-    if (!id) return
+    const bump = (): void => setVersion((v) => v + 1)
+    window.addEventListener('focus', bump)
+    const t = setInterval(bump, 5000)
+    return () => {
+      window.removeEventListener('focus', bump)
+      clearInterval(t)
+    }
+  }, [])
+
+  useEffect(() => {
+    void api()
+      .openProject(projectPath)
+      .then(setProject)
+      .catch((e) => setError(cleanError(e)))
+  }, [projectPath, version])
+
+  useEffect(() => {
+    if (!editor) return
     void api()
       .loadDoc(projectPath, id)
-      .then((d) => setContent(d.content))
-  }, [projectPath, id])
+      .then((d) => {
+        if (JSON.stringify(editor.getJSON()) !== JSON.stringify(d.content)) editor.commands.setContent(d.content, { emitUpdate: false })
+      })
+      .catch((e) => setError(cleanError(e)))
+  }, [editor, projectPath, id, version])
 
+  const item = project ? findItem(project.binder, id) : undefined
   useEffect(() => {
-    if (editor && content) editor.commands.setContent(content, { emitUpdate: false })
-  }, [editor, content])
+    document.title = item ? `${item.title} · Quick reference` : 'Quick reference'
+  }, [item])
 
-  const items = allItems({ ...binder, trash: [] })
+  const style = project?.manifest.settings.text
+  const items = project ? allItems({ ...project.binder, trash: [] }) : []
   return (
-    <div className="panel quickref">
-      <select className="block" value={id ?? ''} onChange={(e) => onPick(e.target.value)}>
-        <option value="" disabled>
-          Choose a scene or note to look at…
-        </option>
-        {items.map((it) => (
-          <option key={it.id} value={it.id} disabled={it.id === currentId}>
-            {it.title}
-          </option>
-        ))}
-      </select>
-      {id && findItem(binder, id) ? (
-        <div className="ref-text" style={{ fontFamily: `"${style.fontFamily}", serif`, fontSize: `${style.fontSizePt}pt`, lineHeight: style.lineSpacing * 1.2 }}>
+    <div className="quickref-window">
+      <div className="quickref-bar">
+        <select value={id} onChange={(e) => setId(e.target.value)} data-testid="quickref-pick">
+          {items.map((it) => (
+            <option key={it.id} value={it.id}>
+              {it.title}
+            </option>
+          ))}
+          {!item && <option value={id}>(moved to the trash)</option>}
+        </select>
+      </div>
+      {error && <div className="banner error">{error}</div>}
+      <div className="quickref-scroll">
+        <div
+          className="ref-text"
+          style={style ? { fontFamily: `"${style.fontFamily}", "EB Garamond", serif`, fontSize: `${style.fontSizePt}pt`, lineHeight: style.lineSpacing * 1.2 } : undefined}
+        >
           <EditorContent editor={editor} />
         </div>
-      ) : (
-        <p className="hint">Pick any scene to keep it open here while you write the current one. You can also right-click an item in the binder and choose “Open as quick reference”.</p>
-      )}
+      </div>
     </div>
   )
 }
