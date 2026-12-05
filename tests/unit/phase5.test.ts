@@ -251,3 +251,20 @@ describe('language versions', () => {
     await s.close()
   })
 })
+
+describe('Scrivener 3 style tags', () => {
+  it('turns headings and block quotes into Foliant blocks and removes the tags', async () => {
+    const { applyScrivenerStyles } = await import('../../src/shared/import/scrivStyles')
+    const p = (t: string): RichNode => ({ type: 'paragraph', content: [{ type: 'text', text: t }] })
+    const out = applyScrivenerStyles(
+      [p('<$Scr_Ps::0>NOVEL FORMAT<!$Scr_Ps::0>'), p('<$Scr_H::2>About<!$Scr_H::2>'), p('<$Scr_Ps::1>Quoted<!$Scr_Ps::1>'), p('Plain <$Scr_Cs::2>styled<!$Scr_Cs::2> text')],
+      ['Title', 'Block Quote', 'Emphasis']
+    )
+    expect(out.map((n) => n.type)).toEqual(['heading', 'heading', 'blockquote', 'paragraph'])
+    expect(out[0].attrs).toEqual({ level: 1 })
+    expect(out[1].attrs).toEqual({ level: 2 })
+    expect(text([out[0]])).toBe('NOVEL FORMAT')
+    expect(text(out[2].content!)).toBe('Quoted')
+    expect(text([out[3]])).toBe('Plain styled text')
+  })
+})

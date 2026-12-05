@@ -8,6 +8,7 @@ import type { BinderItem, CommentRecord, ImportReport, ItemKind, RichDoc, RichNo
 export type { ImportReport }
 import { newId } from '../../shared/binder'
 import { rtfToNodes, rtfToPlainText } from '../../shared/import/rtf'
+import { applyScrivenerStyles } from '../../shared/import/scrivStyles'
 import { child, childrenNamed, childText, find, parseXml, type XmlEl } from '../../shared/import/xml'
 
 /**
@@ -117,6 +118,10 @@ export async function unpackZip(zipFile: string): Promise<string> {
   return dir
 }
 
+function rtfToNodesHasTags(nodes: RichNode[]): boolean {
+  return JSON.stringify(nodes).includes('$Scr_')
+}
+
 function commentId(): string {
   return `c${Date.now().toString(36)}${randomBytes(4).toString('hex')}`
 }
@@ -183,6 +188,29 @@ export async function readScrivener(picked: string): Promise<ImportPlan> {
     [childText(props, 'FirstName'), childText(props, 'LastName')].filter(Boolean).join(' ') || undefined
 
   const v3 = await isDir(path.join(root, 'Files', 'Data'))
+
+  // Scrivener 3 styles: names by id (Files/styles.xml); each document lists the ids it uses.
+  const styleName = new Map<string, string>()
+  const stylesXml = await readMaybe(path.join(root, 'Files', 'styles.xml'), 'utf8')
+  if (stylesXml) {
+    const visit = (el: XmlEl): void => {
+      for (const c of el.children) {
+        if (c.name === 'Style' && c.attrs.ID) styleName.set(c.attrs.ID, c.attrs.Name ?? '')
+        else visit(c)
+      }
+    }
+    visit(parseXml(stylesXml))
+  }
+  const docStyles = async (rtfFile: string): Promise<(string | undefined)[]> => {
+    const list = await readMaybe(rtfFile.replace(/\.rtf$/i, '.styles'), 'utf8')
+    return list ? list.trim().split(/\s*,\s*/).map((id) => styleName.get(id)) : []
+  }
+  /** RTF → nodes, with Scrivener's style tags turned into headings / quotes and removed. */
+  const convertRtf = async (raw: string, rtfFile: string | null, opts?: Parameters<typeof rtfToNodes>[1]) => {
+    const r = rtfToNodes(raw, opts)
+    if (rtfToNodesHasTags(r.nodes)) r.nodes = applyScrivenerStyles(r.nodes, rtfFile ? await docStyles(rtfFile) : [])
+    return r
+  }
   const files = (id: string): { content: string; notes: string; synopsis: string; comments: string[] } =>
     v3
       ? {
@@ -243,7 +271,7 @@ export async function readScrivener(picked: string): Promise<ImportPlan> {
     const idMap = new Map<string, string>()
     let r
     try {
-      r = rtfToNodes(rtf, {
+      r = await convertRtf(rtf, f.content, {
         mapCommentId: (sid) => {
           let id = idMap.get(sid)
           if (!id) idMap.set(sid, (id = commentId()))
@@ -303,7 +331,7 @@ export async function readScrivener(picked: string): Promise<ImportPlan> {
       const raw = await readMaybe(path.join(dir, path.basename(s.file)), 'latin1')
       if (raw === null) continue
       try {
-        const nodes = stripCommentMarks(rtfToNodes(raw).nodes)
+        const nodes = stripCommentMarks((await convertRtf(raw, null)).nodes)
         out.push({ name: s.name || 'Snapshot from Scrivener', created: s.created, content: doc(nodes) })
       } catch (e) {
         report.problems.push(`${label} (snapshot): ${(e as Error).message}`)
@@ -355,7 +383,7 @@ export async function readScrivener(picked: string): Promise<ImportPlan> {
     const notesRtf = await readMaybe(f.notes, 'latin1')
     if (notesRtf) {
       try {
-        const nn = stripCommentMarks(rtfToNodes(notesRtf).nodes)
+        const nn = stripCommentMarks((await convertRtf(notesRtf, f.notes)).nodes)
         if (nn.some((p) => p.content?.length)) {
           plan.notes.set(id, doc(nn))
           report.notes++
@@ -406,7 +434,7 @@ export async function readScrivener(picked: string): Promise<ImportPlan> {
       const raw = await readMaybe(path.join(pnDir, f), 'latin1')
       if (!raw) continue
       try {
-        const nodes = stripCommentMarks(rtfToNodes(raw).nodes)
+        const nodes = stripCommentMarks((await convertRtf(raw, null)).nodes)
         if (!nodes.length) continue
         if (all.length) all.push({ type: 'horizontalRule' })
         all.push(...nodes)
