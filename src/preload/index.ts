@@ -43,6 +43,8 @@ const api = {
   /** Fire-and-forget copy of the text being typed, kept until the next real save (crash insurance). */
   stageDoc: (p: string, id: string, content: RichDoc, t: number) => ipcRenderer.send('doc:stage', p, id, content, t),
 
+  /** Opens a scene read-only in a small separate window. */
+  openQuickRef: (p: string, id: string) => call<void>('quickref:open', p, id),
   loadComments: (p: string, id: string) => call<CommentsFile>('comments:load', p, id),
   saveComments: (p: string, id: string, f: CommentsFile) => call<void>('comments:save', p, id, f),
   /** `id` is a binder item id, or 'project' for the project's own notes. */

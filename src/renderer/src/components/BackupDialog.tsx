@@ -15,11 +15,13 @@ interface Props {
   onClose: () => void
   /** A backup was restored as a new project: open it in a tab. */
   onRestored?: (p: import('../../../shared/types').OpenedProject) => void
+  /** Shown inside another dialog (Project settings) instead of as its own window. */
+  embedded?: boolean
 }
 
 const size = (b: number): string => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`)
 
-export function BackupDialog({ projectPath, projectTitle, onClose, onRestored }: Props): React.JSX.Element {
+export function BackupDialog({ projectPath, projectTitle, onClose, onRestored, embedded }: Props): React.JSX.Element {
   const status = useBackupStatus()
   const [s, setS] = useState<BackupSettings | null>(null)
   const [list, setList] = useState<BackupInfo[]>([])
@@ -44,7 +46,7 @@ export function BackupDialog({ projectPath, projectTitle, onClose, onRestored }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proj?.lastBackup, proj?.uploaded])
 
-  if (!s) return <div className="modal-backdrop" />
+  if (!s) return embedded ? <div className="muted">Loading…</div> : <div className="modal-backdrop" />
 
   const commit = async (next: BackupSettings): Promise<void> => {
     setS(next)
@@ -94,10 +96,8 @@ export function BackupDialog({ projectPath, projectTitle, onClose, onRestored }:
     }
   }
 
-  return (
-    <div className="modal-backdrop" onMouseDown={onClose}>
-      <div className="modal settings backups" onMouseDown={(e) => e.stopPropagation()} data-testid="backup-dialog">
-        <h3>Backups</h3>
+  const body = (
+    <>
         <p className="hint">
           Foliant packs the whole project (text, binder, snapshots, settings) into one zip file, checks it, and keeps it in your backup folder.
           Unzip any backup and you get a normal project folder.
@@ -211,10 +211,8 @@ export function BackupDialog({ projectPath, projectTitle, onClose, onRestored }:
           )}
           <label className="inline">
             Keep the last{' '}
-            <input type="number" min="1" value={s.keepLast} onChange={(e) => setS({ ...s, keepLast: num(e.target.value) })} onBlur={() => void commit(s)} />{' '}
-            backups, plus one a day for{' '}
-            <input type="number" min="0" value={s.keepDailyDays} onChange={(e) => setS({ ...s, keepDailyDays: num(e.target.value) })} onBlur={() => void commit(s)} />{' '}
-            days
+            <input type="number" min="1" value={s.keepLast} onChange={(e) => setS({ ...s, keepLast: num(e.target.value) })} onBlur={() => void commit(s)} data-testid="keep-last" />{' '}
+            backups of each project <span className="muted">(older ones are deleted)</span>
           </label>
         </section>
 
@@ -289,9 +287,7 @@ export function BackupDialog({ projectPath, projectTitle, onClose, onRestored }:
               <label className="inline">
                 On Drive keep the last{' '}
                 <input type="number" min="1" value={s.drive.keepLast} onChange={(e) => setS(setDrive({ keepLast: num(e.target.value) }))} onBlur={() => void commit(s)} />{' '}
-                plus one a day for{' '}
-                <input type="number" min="0" value={s.drive.keepDailyDays} onChange={(e) => setS(setDrive({ keepDailyDays: num(e.target.value) }))} onBlur={() => void commit(s)} />{' '}
-                days
+                backups
               </label>
               {drive.state === 'not-set-up' || showSetup ? (
                 <div className="setup-box">
@@ -319,14 +315,10 @@ export function BackupDialog({ projectPath, projectTitle, onClose, onRestored }:
           )}
         </section>
 
-        <div className="row end">
-          <button className="btn primary" onClick={() => void commit(s).then(onClose)} data-testid="backup-done">
-            Done
-          </button>
-        </div>
-      </div>
+    </>
+  )
 
-      {confirm && (
+  const confirmBox = confirm && (
         <div className="modal-backdrop" onMouseDown={(e) => { e.stopPropagation(); setConfirm(null) }}>
           <div className="modal small" onMouseDown={(e) => e.stopPropagation()}>
             <h3>Restore this backup?</h3>
@@ -344,7 +336,28 @@ export function BackupDialog({ projectPath, projectTitle, onClose, onRestored }:
             </div>
           </div>
         </div>
-      )}
+      )
+
+  if (embedded) {
+    return (
+      <div className="backups-embedded" data-testid="backup-dialog">
+        {body}
+        {confirmBox}
+      </div>
+    )
+  }
+  return (
+    <div className="modal-backdrop" onMouseDown={onClose}>
+      <div className="modal settings backups" onMouseDown={(e) => e.stopPropagation()} data-testid="backup-dialog">
+        <h3>Backups</h3>
+        {body}
+        <div className="row end">
+          <button className="btn primary" onClick={() => void commit(s).then(onClose)} data-testid="backup-done">
+            Done
+          </button>
+        </div>
+      </div>
+      {confirmBox}
     </div>
   )
 }

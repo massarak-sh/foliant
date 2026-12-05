@@ -6,13 +6,12 @@ interface Props {
   editor: Editor | null
   zoom: number
   onZoom: (z: number) => void
-  onSnapshot: () => void
   onComment: () => void
 }
 
 const ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
 
-export function Toolbar({ editor, zoom, onZoom, onSnapshot, onComment }: Props): React.JSX.Element {
+export function Toolbar({ editor, zoom, onZoom, onComment }: Props): React.JSX.Element {
   // Re-render when the selection or marks change so buttons show the active state.
   const [, force] = useReducer((n: number) => n + 1, 0)
   useEffect(() => {
@@ -90,10 +89,6 @@ export function Toolbar({ editor, zoom, onZoom, onSnapshot, onComment }: Props):
         <Icon name="comment" /> Comment
       </button>
       <span className="grow" />
-      <button className="tool wide" title="Take a snapshot of this text (Ctrl+5)" onClick={onSnapshot} disabled={!editor} data-testid="take-snapshot">
-        <Icon name="camera" /> Snapshot
-      </button>
-      <span className="sep" />
       <select className="tool-select" title="Zoom" value={zoom} onChange={(e) => onZoom(Number(e.target.value))}>
         <option value={0}>Fit width</option>
         {ZOOMS.map((z) => (

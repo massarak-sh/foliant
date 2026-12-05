@@ -94,3 +94,21 @@ describe('sessions and history', () => {
     expect(niceTicks(1870, 3)).toEqual([0, 1000, 2000])
   })
 })
+
+describe('dropping below the last binder item', () => {
+  it('puts a scene at the end of the last chapter, and a chapter at the end of the manuscript', async () => {
+    const { makeItem, moveToManuscriptEnd } = await import('../../src/shared/binder')
+    const ch1 = makeItem('chapter', 'One')
+    const a = makeItem('scene', 'A')
+    const b = makeItem('scene', 'B')
+    ch1.children.push(a, b)
+    const ch2 = makeItem('chapter', 'Two')
+    const c = makeItem('scene', 'C')
+    ch2.children.push(c)
+    const binder = { formatVersion: 1, manuscript: [ch1, ch2], research: [], trash: [] }
+    let r = moveToManuscriptEnd(binder, a.id)
+    expect(r.manuscript[1].children.map((x) => x.title)).toEqual(['C', 'A'])
+    r = moveToManuscriptEnd(r, ch1.id)
+    expect(r.manuscript.map((x) => x.title)).toEqual(['Two', 'One'])
+  })
+})

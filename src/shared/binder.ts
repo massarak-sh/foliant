@@ -59,6 +59,12 @@ export function locate(binder: BinderFile, id: string): Location | undefined {
   return undefined
 }
 
+/** The list an item sits in (its parent's children, or an area's top level). */
+export function siblingsOf(binder: BinderFile, id: string): BinderItem[] {
+  const loc = locate(binder, id)
+  return loc ? siblings(binder, loc.area, loc.parentId) : []
+}
+
 function siblings(binder: BinderFile, area: Area, parentId: string | null): BinderItem[] {
   if (parentId === null) return binder[area]
   const parent = findItem(binder, parentId)
@@ -104,6 +110,32 @@ export function moveItem(binder: BinderFile, id: string, targetId: string, pos: 
   } else {
     insert(b, item, { ...tloc, index: tloc.index + (pos === 'after' ? 1 : 0) })
   }
+  return b
+}
+
+/**
+ * Move to the very end of the manuscript (dropping below the last item). A scene goes to the end
+ * of the last chapter (or part, or folder) that can hold it; anything else goes to the top level.
+ */
+export function moveToManuscriptEnd(binder: BinderFile, id: string): BinderFile {
+  const b = clone(binder)
+  const item = findItem(b, id)
+  if (!item) return binder
+  detach(b, id)
+  let target: BinderItem | undefined
+  if (item.kind === 'scene') {
+    let list = b.manuscript
+    for (;;) {
+      const last = list[list.length - 1]
+      if (!last || last.kind === 'scene' || last.kind === 'note') break
+      target = last
+      list = last.children
+    }
+  }
+  if (target) {
+    target.collapsed = false
+    target.children.push(item)
+  } else b.manuscript.push(item)
   return b
 }
 

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { Manifest, PageSetup } from '../../../shared/types'
 import { DEFAULT_SETTINGS } from '../../../shared/types'
 import { api } from '../api'
+import { BackupDialog } from './BackupDialog'
+import type { OpenedProject } from '../../../shared/types'
 
 const FONTS = ['EB Garamond', 'Times New Roman', 'Georgia', 'Cambria', 'Palatino Linotype', 'Book Antiqua', 'Garamond', 'Calibri', 'Arial', 'Courier New']
 
@@ -17,11 +19,15 @@ interface Props {
   path: string
   onClose: () => void
   onSave: (m: Manifest) => Promise<void>
-  onBackups: () => void
+  /** Open on the Backups tab. */
+  initialTab?: 'writing' | 'backups'
+  /** A backup was restored as a separate project. */
+  onRestored: (p: OpenedProject) => void
 }
 
-export function SettingsDialog({ manifest, path, onClose, onSave, onBackups }: Props): React.JSX.Element {
+export function SettingsDialog({ manifest, path, onClose, onSave, initialTab = 'writing', onRestored }: Props): React.JSX.Element {
   const [m, setM] = useState<Manifest>(structuredClone(manifest))
+  const [tab, setTab] = useState<'writing' | 'backups'>(initialTab)
   const t = m.settings.text
   const p = m.settings.page
   const setText = (patch: Partial<typeof t>): void => setM({ ...m, settings: { ...m.settings, text: { ...t, ...patch } } })
@@ -33,16 +39,33 @@ export function SettingsDialog({ manifest, path, onClose, onSave, onBackups }: P
 
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
+      <div className="modal settings" onMouseDown={(e) => e.stopPropagation()} data-testid="settings-dialog">
+      <div className="settings-head">
+        <h3>Project settings</h3>
+        <div className="segmented">
+          <button type="button" className={tab === 'writing' ? 'on' : ''} onClick={() => setTab('writing')} data-testid="settings-tab-writing">
+            Writing
+          </button>
+          <button type="button" className={tab === 'backups' ? 'on' : ''} onClick={() => setTab('backups')} data-testid="settings-backups">
+            Backups
+          </button>
+        </div>
+      </div>
+      {tab === 'backups' && (
+        <>
+          <p className="hint">Backup settings are the same for all your projects.</p>
+          <BackupDialog embedded projectPath={path} projectTitle={m.title} onClose={onClose} onRestored={onRestored} />
+        </>
+      )}
       <form
-        className="modal settings"
-        onMouseDown={(e) => e.stopPropagation()}
+        id="settings-form"
+        style={tab === 'writing' ? undefined : { display: 'none' }}
         onSubmit={async (e) => {
           e.preventDefault()
           await onSave(m)
           onClose()
         }}
       >
-        <h3>Project settings</h3>
 
         <section>
           <h4>Project</h4>
@@ -157,30 +180,23 @@ export function SettingsDialog({ manifest, path, onClose, onSave, onBackups }: P
           </label>
         </section>
 
-        <section>
-          <h4>Backups</h4>
-          <div className="row">
-            <span className="grow hint">Automatic backups, the backup folder, Google Drive, and restoring an older version.</span>
-            <button type="button" className="btn small" onClick={onBackups} data-testid="settings-backups">
-              Backup settings…
-            </button>
-          </div>
-        </section>
-
+      </form>
         <div className="row between">
           <button type="button" className="btn subtle" onClick={() => void api().showInFolder(path)}>
             Show project folder
           </button>
           <div className="row">
-            <button type="button" className="btn" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="submit" className="btn primary" data-testid="save-settings">
-              Save
+            {tab === 'writing' && (
+              <button type="button" className="btn" onClick={onClose}>
+                Cancel
+              </button>
+            )}
+            <button type="submit" form="settings-form" className="btn primary" data-testid="save-settings">
+              {tab === 'writing' ? 'Save' : 'Done'}
             </button>
           </div>
         </div>
-      </form>
+      </div>
     </div>
   )
 }

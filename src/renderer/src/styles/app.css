@@ -396,3 +396,22 @@ select.block { width: 100%; }
 .pad { padding: 30px; }
 .statusbar > * { flex-shrink: 0; }
 .statusbar > [data-testid=doc-count] { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.binder-end-drop { flex: 1; min-height: 28px; position: relative; }
+.binder-end-drop.on::before { content: ''; position: absolute; left: 8px; right: 8px; top: 0; height: 2px; background: var(--accent); border-radius: 2px; }
+.settings-head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+.settings-head h3 { margin: 0; }
+.backups-embedded label.inline input { width: 64px; }
+.editor-scroll.multi { cursor: default; }
+.editor-embedded { position: relative; }
+.chapter-part { margin-bottom: 28px; }
+.chapter-part .part-title { display: block; margin: 0 auto 8px; border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; padding: 2px 8px; border-radius: 6px; }
+.chapter-part .part-title:hover { background: var(--hover); color: var(--ink); }
+.chapter-part.focused .part-title { color: var(--accent); }
+.quickref-window { height: 100%; display: flex; flex-direction: column; background: var(--sidebar); }
+.quickref-bar { padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.quickref-bar select { width: 100%; }
+.quickref-scroll { flex: 1; overflow: auto; padding: 12px; }
+.quickref-window .ref-text .comment { background: var(--comment-bg); }
+.modal.settings .backups-embedded label.inline input { width: 64px; }
+.statusbar > [data-testid=doc-count] { flex-shrink: 0; }
+.statusbar > .sb-shrink { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }

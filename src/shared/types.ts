@@ -281,9 +281,9 @@ export interface BackupSettings {
   everyMinutes: number
   /** Also back up when a project is closed or the app quits. */
   onClose: boolean
-  /** Keep the newest N backups of each project… */
+  /** Keep the newest N backups of each project. */
   keepLast: number
-  /** …plus the newest backup of each day for this many days. */
+  /** No longer used (always 0); older versions also kept one backup a day for this many days. */
   keepDailyDays: number
   drive: DriveSettings
 }
@@ -304,8 +304,8 @@ export const DEFAULT_BACKUP_SETTINGS: BackupSettings = {
   everyMinutes: 30,
   onClose: true,
   keepLast: 25,
-  keepDailyDays: 30,
-  drive: { enabled: false, clientId: '', clientSecret: '', keepLast: 25, keepDailyDays: 60 }
+  keepDailyDays: 0,
+  drive: { enabled: false, clientId: '', clientSecret: '', keepLast: 25, keepDailyDays: 0 }
 }
 
 export interface BackupInfo {

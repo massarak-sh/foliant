@@ -33,6 +33,7 @@ const paths: Record<string, string> = {
   edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   sidebar: 'M4 5h16v14H4zM15 5v14',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
+  save: 'M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7',
   comment: 'M4 5h16v11H9l-5 4zM8 9h8M8 12.5h5',
   notes: 'M6 3h12v18H6zM9 7h6M9 11h6M9 15h4',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',

@@ -206,6 +206,7 @@ async function saveWindowState(): Promise<void> {
 
 async function shutdown(): Promise<void> {
   if (!win) return
+  closeQuickRefs()
   await saveWindowState()
   // 1) Ask the renderer to push its pending edits (it replies when they are handed over).
   await new Promise<void>((resolve) => {
@@ -227,6 +228,46 @@ async function shutdown(): Promise<void> {
   stores.clear()
   quitting = true
   win.close()
+}
+
+// ---------- quick reference windows ----------
+
+const refWindows = new Map<BrowserWindow, string>()
+
+async function openQuickRef(projectPath: string, id: string): Promise<void> {
+  if (!win) return
+  const [x, y] = win.getPosition()
+  const [w] = win.getSize()
+  const ref = new BrowserWindow({
+    width: 460,
+    height: 620,
+    x: x + w - 500,
+    y: y + 90,
+    minWidth: 300,
+    minHeight: 240,
+    parent: win, // stays above Foliant's main window, but not above other apps
+    title: 'Quick reference',
+    backgroundColor: '#f6f6f8',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+      spellcheck: false
+    }
+  })
+  refWindows.set(ref, projectPath)
+  ref.on('closed', () => refWindows.delete(ref))
+  ref.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  ref.webContents.on('will-navigate', (e) => e.preventDefault())
+  const hash = `quickref?${new URLSearchParams({ project: projectPath, id }).toString()}`
+  if (process.env.ELECTRON_RENDERER_URL) await ref.loadURL(`${process.env.ELECTRON_RENDERER_URL}#${hash}`)
+  else await ref.loadFile(path.join(__dirname, '../renderer/index.html'), { hash })
+}
+
+function closeQuickRefs(projectPath?: string): void {
+  for (const [w, p] of refWindows) if (!projectPath || p === projectPath) w.close()
 }
 
 // ---------- IPC ----------
@@ -292,6 +333,7 @@ function registerIpc(): void {
   handle('project:open', (p: string) => openStore(p))
 
   handle('project:close', async (p: string) => {
+    closeQuickRefs(p)
     const s = stores.get(p)
     if (s) {
       await s.flush()
@@ -369,6 +411,7 @@ function registerIpc(): void {
     if (/^https:\/\//.test(url)) return shell.openExternal(url)
   })
 
+  handle('quickref:open', (p: string, id: string) => openQuickRef(p, id))
   handle('comments:load', (p: string, id: string) => store(p).loadComments(id))
   handle('comments:save', (p: string, id: string, f: CommentsFile) => store(p).saveComments(id, f))
   handle('note:load', (p: string, id: string) => store(p).loadNote(id))
