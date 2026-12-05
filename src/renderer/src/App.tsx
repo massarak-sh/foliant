@@ -93,6 +93,7 @@ export function App(): React.JSX.Element {
             onOpenDialog={() => run(() => api().openProjectDialog())}
             onOpen={(p) => run(() => api().openProject(p))}
             onRestoreDialog={() => run(() => api().restoreBackupDialog())}
+            onImportScrivener={(kind) => run(() => api().importScrivenerDialog(kind))}
           />
         )}
         {projects.map((p) => (

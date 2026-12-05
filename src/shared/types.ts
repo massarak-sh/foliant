@@ -58,6 +58,8 @@ export interface BinderItem {
   includeInExport?: boolean
   /** Free label/status, e.g. "Draft", "Revised" (later phases). */
   status?: string
+  /** The item's title in each translation, by language code (phase 5). */
+  titles?: Record<string, string>
   created: string
   modified: string
 }
@@ -100,8 +102,12 @@ export interface ProjectSettings {
 }
 
 export interface LanguageInfo {
+  /** 'primary' for the original; otherwise a short code such as 'en'. */
   code: string
+  /** Shown in the app, e.g. "English". */
   name: string
+  /** The book's title in this language (used when exporting the translation). */
+  title?: string
 }
 
 export interface Manifest {
@@ -113,7 +119,7 @@ export interface Manifest {
   created: string
   modified: string
   settings: ProjectSettings
-  /** Primary language of the manuscript; translations are added in phase 5. */
+  /** The original ('primary') first, then the translations (language versions). */
   languages: LanguageInfo[]
   /** Export choices remembered from the last export (phase 4). */
   export?: ExportPrefs
@@ -219,6 +225,23 @@ export interface OpenedProject {
   sessions: SessionRecord[]
   /** Documents whose unsaved edits were recovered from the journal on open. */
   recovered: string[]
+  /** Set once, right after the project was imported from Scrivener. */
+  imported?: ImportReport
+}
+
+/** What an import brought over (shown once after importing). */
+export interface ImportReport {
+  source: string
+  texts: number
+  folders: number
+  words: number
+  snapshots: number
+  notes: number
+  comments: number
+  /** Pictures, PDFs, web pages… that Foliant cannot hold. */
+  skipped: string[]
+  /** Documents whose text could not be read. */
+  problems: string[]
 }
 
 export interface SaveResult {
@@ -368,6 +391,8 @@ export interface ExportPrefs {
   author: string
   /** Name, address, e-mail… printed at the top left of a Standard Manuscript Format title page. */
   contact: string
+  /** Which language version to export: 'primary' (the original) or a translation's code. */
+  lang?: string
 }
 
 export const DEFAULT_EXPORT_PREFS: ExportPrefs = {
@@ -393,4 +418,4 @@ export interface ExportRequest {
   filePath?: string
 }
 
-export type ExportResult = { ok: true; path: string; words: number } | { ok: false; canceled?: boolean; error?: string }
+export type ExportResult = { ok: true; path: string; words: number; /** Items exported in the original because they have no translation yet. */ untranslated?: number } | { ok: false; canceled?: boolean; error?: string }

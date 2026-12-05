@@ -34,6 +34,9 @@ const api = {
     call<OpenedProject>('project:create', parentDir, title, author),
   openProjectDialog: () => call<OpenedProject | null>('project:openDialog'),
   openProject: (p: string) => call<OpenedProject>('project:open', p),
+  /** Imports a Scrivener project (.scriv folder or backup .zip) as a new Foliant project and opens it. */
+  importScrivener: (picked: string, parentDir?: string) => call<OpenedProject>('import:scrivener', picked, parentDir),
+  importScrivenerDialog: (kind: 'folder' | 'zip') => call<OpenedProject | null>('import:scrivenerDialog', kind),
   closeProject: (p: string) => call<void>('project:close', p),
   saveBinder: (p: string, binder: BinderFile) => call<void>('project:saveBinder', p, binder),
   saveManifest: (p: string, m: Manifest) => call<void>('project:saveManifest', p, m),

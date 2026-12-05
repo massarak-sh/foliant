@@ -73,6 +73,30 @@ Click the **export icon** (the box with an arrow, above the page next to the cha
 - How the binder becomes a book: a **part** gets a page of its own; a **chapter** (or folder) starts a new page with its title; **sections and scenes** follow one another inside their chapter. Comments and highlights are left out; italics, bold, underline, strikethrough, alignment, block quotes and lists are kept.
 - Foliant remembers your choices in the project. When the file is written, **Open** and **Show in folder** appear in the dialog.
 
+## Importing from Scrivener
+
+On the Home tab, click **Import from Scrivener…** and choose your project folder (the one ending in `.scriv`), or **Import a Scrivener backup (.zip)…** for a zip made with Scrivener's *File → Back Up → Back Up To…*. Foliant makes a new project in your Foliant folder and opens it. Your Scrivener project is only read, never changed.
+
+What comes over:
+
+- **The binder**: the Draft (Manuscript) folder becomes your manuscript, with the same order and nesting. Folders become chapters (or parts, when they hold other folders), text documents become scenes (a document with sub-documents becomes a chapter). Scrivener's Trash goes to Foliant's trash. The Research folder and any other top-level folders (characters, places…) are kept as folders at the end of the binder, left out of export.
+- **Text** with italics, bold, underline, strikethrough, highlights, centred/right-aligned paragraphs and line breaks. Fonts and sizes are not copied: the text takes the project's look (EB Garamond 12 by default). Russian and other non-Latin text comes over as is.
+- **Snapshots**, with their names and original dates.
+- **Document notes** (into each item's notes), **project notes** (into the project notes), **synopses** and **status** labels.
+- **Comments and footnotes** become Foliant comments on the same words. Inline annotations are taken out of the text and become comments on the word before them.
+- "Include in compile" turned off in Scrivener → left out of export in Foliant.
+- Not brought over: pictures, PDFs, web pages and other files that aren't text, keywords, labels' colours, and compile settings. Foliant lists what it skipped after the import.
+
+## Translations (language versions)
+
+1. Open **Project settings → Languages**, add a language (e.g. *English*), and optionally rename the original (e.g. *Russian*) and give the book a title in the new language.
+2. Pick **English side by side** in the language menu above the page (the 文A icon). Each scene now shows the original on the left and its translation on the right, both as real pages, scrolling together. In a chapter view every scene gets its pair.
+3. Write the translation on the right. Above it you can type the scene's (or chapter's) translated title.
+
+A translation is saved, snapshotted, commented and counted just like the original: the snapshots and comments in the sidebar follow the column your cursor is in. Words you write in a translation count in *Today* and *Session*, but not in the manuscript total. The status bar shows the translation's words next to the original's.
+
+To export a translation, choose its language in the Export dialog: chapter titles use the translated titles, the book gets the translated title, and scenes not translated yet are exported in the original (the dialog says how many). Removing a language from the list keeps its text in the project folder; adding it again brings it back.
+
 ## How saving works (why you won't lose text)
 
 Foliant saves by itself about half a second after you stop typing, and at least every 3 seconds while you type. Each save:
@@ -148,7 +172,8 @@ My Novel.foliant/
   foliant.json          title, author, text style, page setup, languages
   binder.json           the binder tree: manuscript and trash
   docs/<id>.json        the text of each item
-  snapshots/<id>/…      snapshots of each item
+  docs/<id>@<lang>.json its translation into <lang> (e.g. docs/abc@en.json)
+  snapshots/<id>/…      snapshots of each item (snapshots/<id>@<lang>/… for translations)
   stats/days.json       words added / removed per day and the manuscript length
   stats/sessions.json   one line per writing session
   comments/<id>.json    the comments of each item (the highlighted spans are marks in docs/<id>.json)
@@ -157,15 +182,13 @@ My Novel.foliant/
   .backups/             rolling copies of previous versions
 ```
 
-Translations (phase 5) will live next to the original as `docs/<id>@<lang>.json`, so a scene and its translation can be shown side by side.
-
 ## Roadmap
 
 1. ✅ Editor, binder, crash-safe saving, snapshots, counts, real pages
 2. ✅ Automatic project backups and upload to Google Drive (through Google's API, no Drive app needed)
 3. ✅ Count history over time, sessions, comments, notes pane
 4. ✅ Export: DOCX, PDF, EPUB, FB2, standard manuscript format, whole book or chosen parts
-5. Scrivener import, side-by-side language versions
+5. ✅ Scrivener import, side-by-side language versions
 
 ## For developers
 
