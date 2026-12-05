@@ -9,9 +9,10 @@ interface Props {
   onCreate: (dir: string, title: string, author?: string) => Promise<void>
   onOpenDialog: () => Promise<void>
   onOpen: (path: string) => Promise<void>
+  onRestoreDialog: () => Promise<void>
 }
 
-export function Welcome({ openPaths, error, onCreate, onOpenDialog, onOpen }: Props): React.JSX.Element {
+export function Welcome({ openPaths, error, onCreate, onOpenDialog, onOpen, onRestoreDialog }: Props): React.JSX.Element {
   const [recent, setRecent] = useState<RecentProject[]>([])
   const [creating, setCreating] = useState(false)
   const [title, setTitle] = useState('')
@@ -114,6 +115,11 @@ export function Welcome({ openPaths, error, onCreate, onOpenDialog, onOpen }: Pr
             </ul>
           </div>
         )}
+        <div className="welcome-footer">
+          <button className="btn subtle small" onClick={() => void onRestoreDialog()} title="Open a backup zip as a new project">
+            Restore from a backup…
+          </button>
+        </div>
       </div>
     </div>
   )

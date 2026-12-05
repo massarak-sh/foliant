@@ -32,7 +32,8 @@ const paths: Record<string, string> = {
   warn: 'M12 3l10 18H2zM12 10v5M12 18h.01',
   edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   sidebar: 'M4 5h16v14H4zM15 5v14',
-  more: 'M5 12h.01M12 12h.01M19 12h.01'
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  backup: 'M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4 4 0 0 1-1 7.9M12 12v8M9 15l3-3 3 3'
 }
 
 export function Icon({ name, size = 16 }: { name: string; size?: number }): React.JSX.Element {

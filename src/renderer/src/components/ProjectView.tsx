@@ -12,11 +12,15 @@ import { SnapshotsPanel, formatWhen } from './Snapshots'
 import { SettingsDialog } from './SettingsDialog'
 import { QuickRef } from './QuickRef'
 import { Icon } from './Icon'
+import { BackupDialog } from './BackupDialog'
+import { useBackupStatus } from '../backupStatus'
 
 interface Props {
   project: OpenedProject
   visible: boolean
   onTitle: (t: string) => void
+  /** Open another project in a new tab (e.g. a restored backup). */
+  onOpenProject: (p: OpenedProject) => void
 }
 
 type SideTab = 'snapshots' | 'reference'
@@ -37,7 +41,7 @@ const setPref = (key: string, v: unknown): void => {
   }
 }
 
-export function ProjectView({ project, visible, onTitle }: Props): React.JSX.Element {
+export function ProjectView({ project, visible, onTitle, onOpenProject }: Props): React.JSX.Element {
   const path = project.path
   const [binder, setBinder] = useState<BinderFile>(project.binder)
   const [manifest, setManifest] = useState<Manifest>(project.manifest)
@@ -67,6 +71,7 @@ export function ProjectView({ project, visible, onTitle }: Props): React.JSX.Ele
   const [recovered, setRecovered] = useState<string[]>(project.recovered)
   const [toast, setToast] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [backupsOpen, setBackupsOpen] = useState(false)
   const [zoom, setZoom] = useState<number>(() => pref('foliant:zoom2', 0))
   const [editor, setEditor] = useState<TipTap | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -117,7 +122,7 @@ export function ProjectView({ project, visible, onTitle }: Props): React.JSX.Ele
 
   const onSaved = useCallback((r: SaveResult, docId: string) => {
     setToday(r.today)
-    setSession((s) => ({ added: s.added + r.added, removed: s.removed + r.removed }))
+    setSession(r.session)
     setCounts((c) => ({ ...c, [docId]: { words: r.words, chars: r.chars } }))
   }, [])
 
@@ -223,6 +228,9 @@ export function ProjectView({ project, visible, onTitle }: Props): React.JSX.Ele
               <Icon name="sidebar" />
             </button>
           )}
+          <button className="tool wide" onClick={() => setBackupsOpen(true)} title="Backups and Google Drive" data-testid="open-backups">
+            <Icon name="backup" /> Backups
+          </button>
           <button className="tool" onClick={() => setSettingsOpen(true)} title="Project settings: text style, page, goal" data-testid="open-settings">
             <Icon name="settings" />
           </button>
@@ -273,6 +281,8 @@ export function ProjectView({ project, visible, onTitle }: Props): React.JSX.Ele
             </>
           )}
           <span className="grow" />
+          <BackupIndicator path={path} onClick={() => setBackupsOpen(true)} />
+          <span className="sb-sep" />
           <SaveIndicator status={status} />
         </footer>
       </main>
@@ -307,9 +317,55 @@ export function ProjectView({ project, visible, onTitle }: Props): React.JSX.Ele
           )}
         </aside>
       )}
-      {settingsOpen && <SettingsDialog manifest={manifest} path={path} onClose={() => setSettingsOpen(false)} onSave={saveSettings} />}
+      {settingsOpen && (
+        <SettingsDialog
+          manifest={manifest}
+          path={path}
+          onClose={() => setSettingsOpen(false)}
+          onSave={saveSettings}
+          onBackups={() => {
+            setSettingsOpen(false)
+            setBackupsOpen(true)
+          }}
+        />
+      )}
+      {backupsOpen && (
+        <BackupDialog projectPath={path} projectTitle={manifest.title} onClose={() => setBackupsOpen(false)} onRestored={onOpenProject} />
+      )}
       {toast && <div className="toast">{toast}</div>}
     </div>
+  )
+}
+
+function BackupIndicator({ path, onClick }: { path: string; onClick: () => void }): React.JSX.Element {
+  const st = useBackupStatus()
+  const p = st?.projects[path]
+  const drive = st?.drive
+  let text = 'Backups'
+  let title = 'Backups and Google Drive'
+  let warn = false
+  if (p?.running) text = 'Backing up…'
+  else if (p?.lastError) {
+    text = 'Backup failed'
+    title = p.lastError
+    warn = true
+  } else if (p?.lastBackup) {
+    text = `Backed up ${formatWhen(p.lastBackup).replace(/^Today, /, '')}`
+    title = `Last backup: ${formatWhen(p.lastBackup)}`
+  }
+  if (drive?.state === 'needs-sign-in') {
+    text += ' · Drive: sign in'
+    title = drive.message
+    warn = true
+  } else if (drive?.state === 'connected' && p?.lastBackup) {
+    text += p.uploaded ? ' · Drive ✓' : ' · Drive…'
+    if (!p.uploaded && st?.lastUploadError) title = `Upload to Drive failed, will retry: ${st.lastUploadError}`
+  }
+  return (
+    <button className={`backup-ind ${warn ? 'warn' : ''}`} onClick={onClick} title={title} data-testid="backup-indicator">
+      {warn && <Icon name="warn" size={13} />}
+      {text}
+    </button>
   )
 }
 

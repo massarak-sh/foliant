@@ -148,6 +148,13 @@ export interface DayStats {
   removed: number
   /** Project manuscript total at the last save of the day. */
   total: number
+  /**
+   * Per scene: [added, removed] comparing the text as it was at the start of the day with now.
+   * Kept only for the current day (dropped once the day is over).
+   */
+  docs?: Record<string, [number, number]>
+  /** Counts made before per-scene tracking existed (older Foliant versions), kept as they were. */
+  carried?: { added: number; removed: number }
 }
 
 export interface StatsFile {
@@ -178,6 +185,8 @@ export interface SaveResult {
   added: number
   removed: number
   today: DayStats
+  /** Words added/removed since the project was opened (text at opening compared with now). */
+  session: { added: number; removed: number }
 }
 
 export interface RecentProject {
@@ -213,4 +222,81 @@ export const MANUSCRIPT_FORMAT: TextStyle = {
   lineSpacing: 2,
   firstLineIndentEm: 2.5,
   paragraphSpacingPt: 0
+}
+
+// ---------- backups (phase 2) ----------
+
+/** App-wide backup preferences (kept in the app's profile folder, not in a project). */
+export interface BackupSettings {
+  /** Make zip backups of open projects automatically. */
+  enabled: boolean
+  /** Where the zip files go. Empty = Documents\Foliant Backups. */
+  folder: string
+  /** Back up open projects this often (only if something changed). */
+  everyMinutes: number
+  /** Also back up when a project is closed or the app quits. */
+  onClose: boolean
+  /** Keep the newest N backups of each project… */
+  keepLast: number
+  /** …plus the newest backup of each day for this many days. */
+  keepDailyDays: number
+  drive: DriveSettings
+}
+
+export interface DriveSettings {
+  /** Upload every new backup to Google Drive. */
+  enabled: boolean
+  /** OAuth "Desktop app" client from the user's own Google Cloud project. */
+  clientId: string
+  clientSecret: string
+  keepLast: number
+  keepDailyDays: number
+}
+
+export const DEFAULT_BACKUP_SETTINGS: BackupSettings = {
+  enabled: true,
+  folder: '',
+  everyMinutes: 30,
+  onClose: true,
+  keepLast: 25,
+  keepDailyDays: 30,
+  drive: { enabled: false, clientId: '', clientSecret: '', keepLast: 25, keepDailyDays: 60 }
+}
+
+export interface BackupInfo {
+  /** Full path of the zip file. */
+  path: string
+  name: string
+  created: string
+  bytes: number
+  /** Uploaded to Google Drive and checked. */
+  onDrive: boolean
+}
+
+export type DriveState =
+  | { state: 'off' }
+  | { state: 'not-set-up' }
+  | { state: 'signed-out' }
+  | { state: 'signing-in' }
+  | { state: 'connected'; email?: string }
+  | { state: 'needs-sign-in'; message: string }
+
+export interface ProjectBackupStatus {
+  projectPath: string
+  /** ISO time of the newest local backup (or of the last check that found nothing new). */
+  lastBackup?: string
+  lastError?: string
+  running?: boolean
+  /** The newest backup is on Drive. */
+  uploaded?: boolean
+}
+
+export interface BackupStatus {
+  drive: DriveState
+  /** Backups waiting to be uploaded to Drive. */
+  pendingUploads: number
+  lastUpload?: string
+  lastUploadError?: string
+  projects: Record<string, ProjectBackupStatus>
+  folder: string
 }

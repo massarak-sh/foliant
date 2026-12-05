@@ -2,7 +2,7 @@
 
 A calm, reliable writing app for fiction. One window, projects in tabs, a binder you can reshape freely, and saving you never have to think about.
 
-> Status: **phase 1**: writing, binder, crash-safe saving, snapshots, word counts and real pages. Backups to Google Drive, comments, the notes pane, export and Scrivener import come in the next phases.
+> Status: **phase 2**: writing, binder, crash-safe saving, snapshots, word counts, real pages, automatic backups and upload to Google Drive. Comments, the notes pane, export and Scrivener import come in the next phases.
 
 ---
 
@@ -49,7 +49,7 @@ You only need this if you want to run the newest unreleased code.
 - **Right sidebar**: switch between **Snapshots** and **Reference** at its top; the small panel icon hides or shows it.
 - **Snapshots**: **Ctrl+5** or the **Snapshot** button saves a copy of the current scene. In the **Snapshots** panel you can **Compare** a snapshot with the current text (added words in green, removed in red, or side by side), **Restore** it, rename it or delete it. Restoring always takes a snapshot of the current text first, so nothing is ever lost.
 - **Quick reference**: right-click any scene → **Open as quick reference** to keep it visible on the right while you write another.
-- **Counts** (bottom bar): words and characters in this scene, the whole manuscript, and **Today: +added −removed (net)** plus **This session**. Daily totals are saved in the project, ready for the history charts coming later. You can set a daily goal in settings.
+- **Counts** (bottom bar): words and characters in this scene, the whole manuscript, and **Today: +added −removed (net)** plus **This session**. Each scene is compared with how it was at the start of the day (or session), so typos you fix, half-typed words caught by an autosave, or a sentence you write and delete again don't count as cut words. Replacing a word counts as one removed and one added. Daily totals are saved in the project, ready for the history charts coming later. You can set a daily goal in settings.
 - **Ctrl+S** isn't needed, but it works: it confirms everything is saved.
 
 ## How saving works (why you won't lose text)
@@ -64,10 +64,55 @@ On top of that:
 
 - While you type, the very latest text is copied out every few keystrokes. If Foliant crashes before the next save, that text is put back the next time you open the project, and Foliant tells you so.
 - Closing the window or a tab waits until everything is on disk.
-- Every 10 minutes Foliant keeps a copy of the previous version of each file (the last 30 per file) in the project's hidden `.backups` folder. If a file is ever damaged, Foliant automatically uses the newest good copy.
+- Every 10 minutes Foliant keeps a copy of the previous version of each file (the last 30 per file) in the project's hidden `.backups` folder. If a file is ever damaged, Foliant automatically uses the newest good copy. (These are separate from the whole-project backups below.)
 - The bottom-right corner always tells you the truth: **Saved · time**, **Saving…**, or a red **Not saved yet, retrying** if the disk refuses (it keeps retrying and keeps your text).
 
-Automatic backups of whole projects and upload to Google Drive are phase 2.
+## Backups
+
+Inside a project, click **Backups** next to the ⚙ settings button above the page (or the backup status in the bottom bar, or **Backup settings…** in Project settings). The settings are the same for all projects.
+
+- **Automatic**: every 30 minutes while a project is open, and again when you close it or quit Foliant, Foliant packs the *whole* project (text, binder, snapshots, settings, word history) into one zip file. If nothing changed since the last one, it doesn't make a new one.
+- **Checked**: each zip is read back and unpacked in memory, and every file inside is compared with the original before Foliant counts it as a backup.
+- **Where**: `Documents\Foliant Backups\<project name>\`, one zip per backup, named with the date and time, e.g. `The Long Winter 2026-12-04 18-30-05.zip`. You can choose another folder (another disk or a USB stick is even safer).
+- **How many**: the newest 25, plus one per day for the last 30 days. Both numbers can be changed.
+- **Back up now** makes one immediately.
+- **Restoring** never overwrites anything: **Restore…** next to a backup makes a *separate copy* of the project as it was then (called “… (restored 4 Dec 2026)”) and opens it in a new tab, so you can compare and copy back what you need. **Restore from a backup…** on the Home tab does the same for any backup zip, for example one downloaded from Google Drive.
+- A backup zip is just a zipped project folder. Even without Foliant, you can unzip it and read the text.
+
+### Google Drive, the easy way: Drive for desktop
+
+If **Google Drive for desktop** is installed (<https://www.google.com/drive/download/>), the Backups window offers **Use my Google Drive folder**. Backups are then written to `G:\My Drive\Foliant Backups` (or wherever your Drive folder is), and Google copies each new one to the cloud by itself. There's nothing to set up in Google and no sign-ins in Foliant. Each zip appears in the folder in one step, already complete and checked, so Drive never uploads a half-written backup.
+
+### Google Drive, the advanced way: direct upload
+
+Without Drive for desktop, Foliant can upload through Google's API. Tick **Upload every new backup through Google's API** in the Backups window and connect your Google account. From then on, every new backup is also uploaded to a folder called **Foliant Backups** in your Drive (one subfolder per project). Foliant talks to Google directly. The Google Drive app is not needed.
+
+- Foliant asks Google only for permission to **see and change the files Foliant itself created**. It can't see anything else in your Drive.
+- Each upload is checked: Google's checksum of the uploaded file must match the one on your computer.
+- If you are offline, backups wait and are uploaded later (also after a restart). The bottom bar shows **Drive ✓** when the newest backup is on Drive.
+- Drive keeps the newest 25 plus one per day for 60 days. Older ones go to the Drive trash (Google empties it after 30 days).
+- Your Google sign-in is stored encrypted by Windows for your user account. **Disconnect** removes it and tells Google to forget it.
+
+### Setting up Google Drive (once)
+
+Google lets only registered apps upload to a Drive. Foliant isn't a published app, so you register it yourself in your own Google account. It's free and takes about 10 minutes. You only do this once.
+
+1. Go to <https://console.cloud.google.com> and sign in with the Google account whose Drive should hold the backups. Accept the terms if asked.
+2. At the top, click the project picker → **New project**. Name it `Foliant` → **Create**. Make sure it's selected at the top.
+3. In the search bar at the top, type **Google Drive API**, open it and click **Enable**.
+4. In the search bar, type **Google Auth Platform** (older name: *OAuth consent screen*) and open it. Click **Get started**:
+   - App name: `Foliant`. User support email: your address.
+   - Audience: **External**.
+   - Contact email: your address. Agree to the policy → **Create**.
+5. Left menu **Audience** → under **Test users** click **Add users** and add your own Gmail address → **Save**.
+6. Left menu **Data access** → **Add or remove scopes** → find `.../auth/drive.file` (“See, edit, create and delete only the specific Google Drive files you use with this app”), tick it → **Update** → **Save**.
+7. Left menu **Clients** → **Create client** → Application type **Desktop app**, name `Foliant` → **Create**. A window shows the **Client ID** and **Client secret**. Keep it open (or download the JSON).
+8. In Foliant: **Backups** → tick **Upload every new backup to my Google Drive** → paste the **Client ID** and **Client secret** → **Connect Google Drive…**.
+9. Your browser opens. Choose your account. Google will warn **“Google hasn't verified this app”**. That's expected, because it's your own app: click **Continue**, allow access, and you'll see *“Foliant is connected to Google Drive.”* Go back to Foliant.
+
+**About the weekly sign-in.** While the app is in Google's *Testing* mode, Google asks you to sign in again every 7 days. Foliant tells you in the bottom bar (**Drive: sign in**), keeps making local backups in the meantime, and uploads everything once you click **Sign in again…**. To stop the weekly sign-in, go to **Audience** and click **Publish app** → **In production**. The `drive.file` permission isn't on Google's “sensitive” list, so no review is needed. Google may ask for a homepage and privacy-policy link before it enables that button. If it stays greyed out, Testing mode works fine. You just sign in once a week.
+
+*For the installer built on GitHub:* if you add the client ID and secret as repository secrets named `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, they are built into the installer and step 8 needs no pasting.
 
 ## Grammarly / ProWritingAid
 
@@ -94,7 +139,7 @@ Translations (phase 5) will live next to the original as `docs/<id>@<lang>.json`
 ## Roadmap
 
 1. ✅ Editor, binder, crash-safe saving, snapshots, counts, real pages
-2. Automatic project backups and upload to Google Drive (through Google's API, no Drive app needed)
+2. ✅ Automatic project backups and upload to Google Drive (through Google's API, no Drive app needed)
 3. Count history over time, comments, notes pane
 4. Export: DOCX, PDF, EPUB, FB2, standard manuscript format, whole book or chosen parts
 5. Scrivener import, side-by-side language versions
@@ -103,10 +148,10 @@ Translations (phase 5) will live next to the original as `docs/<id>@<lang>.json`
 
 ```
 npm run dev        # app with hot reload
-npm test           # unit tests (storage, counting, binder)
+npm test           # unit tests (storage, counting, binder, backups, Drive client)
 npm run typecheck
 npm run test:e2e   # drives the real app with Playwright (needs `playwright` installed; on Linux use xvfb-run)
 npm run dist:win   # Windows installer → dist/
 ```
 
-Code: `src/main` (Electron main process, all disk access in `src/main/storage`), `src/preload` (the bridge), `src/renderer` (React UI with a TipTap editor), `src/shared` (types, binder operations, counting).
+Code: `src/main` (Electron main process, all disk access in `src/main/storage`, backups and the Google Drive client in `src/main/backup`), `src/preload` (the bridge), `src/renderer` (React UI with a TipTap editor), `src/shared` (types, binder operations, counting).
