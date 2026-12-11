@@ -460,7 +460,7 @@ async function waitSaved(page) {
   const bw2 = await page.evaluate(() => document.querySelector('.project-host:not([style*="none"]) .binder').getBoundingClientRect().width)
   assert.ok(Math.abs(bw2 - bw) < 3, 'binder width remembered')
   await page.click('[data-testid="binder-Scene 1"]')
-  await page.waitForFunction(() => document.querySelector('[data-testid=editor]').textContent.includes('LASTWORDS'))
+  await page.waitForFunction(() => document.querySelector('.project-host:not([style*="none"]) [data-testid=editor]')?.textContent.includes('LASTWORDS'))
   await shot(page, '2-reopened')
 
   step('crash: kill the app mid-typing; edits must be recovered')
