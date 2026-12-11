@@ -291,7 +291,10 @@ function handle<A extends unknown[], R>(channel: string, fn: (...args: A) => Pro
 async function openStore(p: string) {
   const existing = stores.get(p)
   if (existing) return existing.snapshotOfState()
-  const s = await ProjectStore.open(p)
+  // If this Foliant has to upgrade an older project, its safety copy goes to the backup folder
+  // (in a "Before updates" folder that automatic clean-up never touches).
+  const backupDir = await backups.folder().catch(() => null)
+  const s = await ProjectStore.open(p, { safetyDirs: backupDir ? [path.join(backupDir, 'Before updates')] : [] })
   stores.set(p, s)
   await touchRecent(p, s.manifest.title)
   return s.snapshotOfState()

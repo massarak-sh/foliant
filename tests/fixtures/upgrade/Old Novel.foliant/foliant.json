@@ -1,0 +1,31 @@
+{
+ "formatVersion": 1,
+ "app": "Foliant",
+ "id": "0011223344556677",
+ "title": "Old Novel",
+ "created": "2026-11-28T19:00:00.000Z",
+ "modified": "2026-11-28T19:00:00.000Z",
+ "settings": {
+  "text": {
+   "fontFamily": "EB Garamond",
+   "fontSizePt": 13,
+   "lineSpacing": 1.1
+  },
+  "page": {
+   "paper": "A4",
+   "widthMm": 210,
+   "heightMm": 297,
+   "marginTopMm": 25,
+   "marginBottomMm": 25,
+   "marginLeftMm": 25,
+   "marginRightMm": 25
+  },
+  "dailyGoal": 500
+ },
+ "languages": [
+  {
+   "code": "primary",
+   "name": "Original"
+  }
+ ]
+}

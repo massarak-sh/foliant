@@ -92,6 +92,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
   const [toast, setToast] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState<false | SettingsTab>(false)
   const [imported, setImported] = useState(project.imported ?? null)
+  const [upgraded, setUpgraded] = useState(project.upgraded ?? null)
   /** The translation shown side by side with the original (a language code), or none. */
   const [transLangRaw, setTransLangRaw] = useState<string | null>(() => pref<string | null>(`foliant:trans:${path}`, null))
   const transLang = transLangRaw && transLangRaw !== PRIMARY && manifest.languages.some((l) => l.code === transLangRaw) ? transLangRaw : null
@@ -418,6 +419,21 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
             <Icon name="check" /> Foliant recovered unsaved changes after an unexpected shutdown in:{' '}
             {recovered.map((id) => findItem(binder, id)?.title ?? 'an item').join(', ')}. Nothing was lost.
             <button className="icon-btn subtle" onClick={() => setRecovered([])} aria-label="Dismiss">
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+        )}
+        {upgraded && (
+          <div className="banner info" data-testid="upgrade-banner">
+            <Icon name="check" />
+            <div className="grow">
+              This version of Foliant updated how the project is stored. All your text, snapshots and settings were kept, and a
+              copy of the project exactly as it was before was saved first.
+            </div>
+            <button className="btn small" onClick={() => void api().showBackupFile(upgraded.safetyCopy)} title={upgraded.safetyCopy}>
+              Show the copy
+            </button>
+            <button className="icon-btn subtle" onClick={() => setUpgraded(null)} aria-label="Dismiss">
               <Icon name="close" size={14} />
             </button>
           </div>

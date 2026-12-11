@@ -19,7 +19,13 @@
  * Everything is plain JSON so it can be read, diffed, backed up and recovered without Foliant.
  */
 
-export const FORMAT_VERSION = 1
+/**
+ * Version of the project format. Bump it only together with a step in src/main/storage/migrate.ts
+ * that upgrades older projects (and a test in tests/unit/upgrade.test.ts).
+ *  1 = phases 1–3 (Nov–Dec 2026)
+ *  2 = Dec 2026: research area folded into the trash, settings filled in, upgrade safety copies
+ */
+export const FORMAT_VERSION = 2
 
 /** ProseMirror / TipTap JSON document. Kept loose on purpose. */
 export interface RichDoc {
@@ -225,6 +231,8 @@ export interface OpenedProject {
   sessions: SessionRecord[]
   /** Documents whose unsaved edits were recovered from the journal on open. */
   recovered: string[]
+  /** Set when this Foliant upgraded the project's format while opening it. */
+  upgraded?: { from: number; to: number; safetyCopy: string }
   /** Set once, right after the project was imported from Scrivener. */
   imported?: ImportReport
 }
