@@ -12,9 +12,22 @@ A calm, reliable writing app for fiction. One window, projects in tabs, a binder
 
 1. Open the repository on GitHub and go to **Actions** → **Build** → the most recent run with a green tick.
 2. At the bottom of that page, under **Artifacts**, download **Foliant-Windows-installer**. It's a zip file.
-3. Unzip it and double-click **Foliant-Setup-0.1.0.exe**.
+3. Unzip it and double-click **Foliant-Setup-<version>.exe**.
 4. Windows will probably say *"Windows protected your PC"*, because the app isn't signed by a paid certificate yet. Click **More info** → **Run anyway**.
 5. The installer adds Foliant to the Start menu and the desktop.
+
+### Installing a newer version
+
+Just run the new installer over the old one. Your work is never inside the program's folder, so installing (or even uninstalling) Foliant doesn't touch it:
+
+| What | Where |
+| --- | --- |
+| Your projects | wherever you created them (by default `Documents\Foliant`) |
+| Whole-project backups | your backup folder (by default `Documents\Foliant Backups`, or your Google Drive folder) |
+| Snapshots, comments, notes, statistics | inside each project folder |
+| App settings, recent projects, window layout, which projects were open | `%APPDATA%\Foliant` |
+
+If a new version stores projects differently, the first time it opens an older project it **first saves a complete, checked copy of it** into `Before updates` inside your backup folder (this folder is never cleaned up automatically), then updates the project. The update never deletes anything, and if the copy can't be made the project is left exactly as it was. You'll see a note above the page when this happens. A project saved by a newer Foliant is never opened (or changed) by an older one.
 
 ### For tinkering: run it from the source code
 
@@ -36,8 +49,8 @@ You only need this if you want to run the newest unreleased code.
 ## Using Foliant
 
 - **New project**: pick a title and a folder (by default `Documents\Foliant`). Every project is one folder ending in `.foliant`.
-- **Tabs**: each open project is a tab at the top; the house icon opens or creates more.
-- **Binder** (left): your manuscript, plus a Trash at the bottom.
+- **Tabs**: each open project is a tab at the top; the house icon opens or creates more. When you start Foliant again, the projects that were open come back in the same tabs, on the same scene, scrolled to where you were.
+- **Binder** (left): your manuscript, plus a Trash at the bottom. Drag its right edge to make it wider or narrower (double-click the edge to put it back).
   - **+ Chapter / + Scene / + Section** add an item where you'd expect: a new scene goes after the selected scene, or inside the selected chapter.
   - **Drag** items to move them. Drop on the top or bottom edge of an item to put it before or after; drop in the middle to put it *inside*. Drop in the empty space below the last item to make it the very last one (a scene goes to the end of the last chapter).
   - **Click a chapter** (or a part, or anything with items inside) to see all its scenes one after another, each on its own pages, and write in any of them. Click a scene's name above its pages, or the scene in the binder, to open just that scene.
@@ -50,10 +63,9 @@ You only need this if you want to run the newest unreleased code.
 - **Right sidebar**: switch between **Comments**, **Notes** and **Snapshots** at its top; the small panel icon hides or shows it.
 - **Snapshots**: **Ctrl+5** or **Take snapshot now** in the Snapshots panel saves a copy of the current scene. In the **Snapshots** panel you can **Compare** a snapshot with the current text (added words in green, removed in red, or side by side), **Restore** it, rename it or delete it. Restoring always takes a snapshot of the current text first, so nothing is ever lost.
 - **Quick reference**: right-click any scene → **Open as quick reference**. It opens read-only in a small separate window that stays above Foliant; move it wherever you like, open several, and switch scenes in its list.
-- **Counts** (bottom bar): words and characters in this scene (or *"12 of 840 words"* when text is selected), the whole manuscript, **Today: +added −removed (net)** and **Session: +added −removed (net)**. Each scene is compared with how it was at the start of the day (or session), so typos you fix, half-typed words caught by an autosave, or a sentence you write and delete again don't count as cut words. Replacing a word counts as one removed and one added. You can set a daily goal in settings.
+- **Counts** (bottom bar): words and characters in this scene (or *"12 of 840 words"* when text is selected), the whole manuscript, **Today: +added −removed (net)**. Each scene is compared with how it was at the start of the day, so typos you fix, half-typed words caught by an autosave, or a sentence you write and delete again don't count as cut words. Replacing a word counts as one removed and one added. You can set a daily goal in settings.
 - **Statistics**: click any count in the bottom bar, or the chart icon above the page.
-  - **History**: today, this session, the last 7 days, this month, your daily average, your streak and best day; a chart of words written (green, up) and cut (red, down) per day for 2 weeks, a month, 3 months, or per week for a year; and a chart of how long the manuscript was on each day. Hover for exact numbers, or open *Show as a table*.
-  - **Sessions**: every writing session (from opening the project to closing it) with its time, length, words written, cut and net.
+  - **History**: today, the last 7 days, this month, your daily average, your streak and best day; a chart of words written (green, up) and cut (red, down) per day for 2 weeks, a month, 3 months, or per week for a year; and a chart of how long the manuscript was on each day. Hover for exact numbers, or open *Show as a table*.
   - **By chapter**: words and characters of every part, chapter and scene, with its share of the book.
 - **Comments**: select some text and click **Comment** in the toolbar (or press **Ctrl+Alt+M**), then type. The text gets a soft orange highlight; clicking it shows the comment in the **Comments** panel, and clicking the quote in the panel jumps to the text. **Resolve** hides the highlight but keeps the comment (*Show resolved*); the bin deletes it (Ctrl+Z in the text brings it back). Comments never count as words. If the commented text is deleted, the comment stays in the panel under *On text that was deleted* until you delete it.
 - **Notes**: the **Notes** panel has one notes page for each binder item (*This item*) and one for the whole book (*Whole project*), for characters, research, to-dos, anything. It saves by itself. If you don't use it, it stays out of the way.
@@ -87,16 +99,6 @@ What comes over:
 - "Include in compile" turned off in Scrivener → left out of export in Foliant.
 - Not brought over: pictures, PDFs, web pages and other files that aren't text, keywords, labels' colours, and compile settings. Foliant lists what it skipped after the import.
 
-## Translations (language versions)
-
-1. Open **Project settings → Languages**, add a language (e.g. *English*), and optionally rename the original (e.g. *Russian*) and give the book a title in the new language.
-2. Pick **English side by side** in the language menu above the page (the 文A icon). Each scene now shows the original on the left and its translation on the right, both as real pages, scrolling together. In a chapter view every scene gets its pair.
-3. Write the translation on the right. Above it you can type the scene's (or chapter's) translated title.
-
-A translation is saved, snapshotted, commented and counted just like the original: the snapshots and comments in the sidebar follow the column your cursor is in. Words you write in a translation count in *Today* and *Session*, but not in the manuscript total. The status bar shows the translation's words next to the original's.
-
-To export a translation, choose its language in the Export dialog: chapter titles use the translated titles, the book gets the translated title, and scenes not translated yet are exported in the original (the dialog says how many). Removing a language from the list keeps its text in the project folder; adding it again brings it back.
-
 ## How saving works (why you won't lose text)
 
 Foliant saves by itself about half a second after you stop typing, and at least every 3 seconds while you type. Each save:
@@ -111,6 +113,16 @@ On top of that:
 - Closing the window or a tab waits until everything is on disk.
 - Every 10 minutes Foliant keeps a copy of the previous version of each file (the last 30 per file) in the project's hidden `.backups` folder. If a file is ever damaged, Foliant automatically uses the newest good copy. (These are separate from the whole-project backups below.)
 - The bottom-right corner always tells you the truth: **Saved · time**, **Saving…**, or a red **Not saved yet, retrying** if the disk refuses (it keeps retrying and keeps your text).
+
+## Saving, backups and snapshots: what's the difference?
+
+- **Saving** keeps your project folder up to date. It happens by itself as you type; the Save button only does it right away.
+- **Backups** are spare zip copies of the whole project in another folder (every 30 minutes while something changes, and when you close it). They're for when the project folder itself is lost or damaged, or you want the whole book as it was yesterday.
+- **Snapshots** are saved versions of one scene, to compare with and go back to.
+
+## Search
+
+Press **Ctrl+F** (or the magnifier above the binder) to search every scene, including the trash. Results show each scene with the matching lines; click one, or press **Enter** / **Shift+Enter** to go to the next / previous match. Matches are highlighted in the text while the search is open. *Match case* and *Whole words* narrow it down; a plain `'` also finds curly apostrophes.
 
 ## Backups
 
@@ -169,13 +181,11 @@ Everything is plain JSON, readable without Foliant:
 
 ```
 My Novel.foliant/
-  foliant.json          title, author, text style, page setup, languages
+  foliant.json          title, author, text style, page setup, format version
   binder.json           the binder tree: manuscript and trash
   docs/<id>.json        the text of each item
-  docs/<id>@<lang>.json its translation into <lang> (e.g. docs/abc@en.json)
-  snapshots/<id>/…      snapshots of each item (snapshots/<id>@<lang>/… for translations)
+  snapshots/<id>/…      snapshots of each item
   stats/days.json       words added / removed per day and the manuscript length
-  stats/sessions.json   one line per writing session
   comments/<id>.json    the comments of each item (the highlighted spans are marks in docs/<id>.json)
   notes/<id>.json       notes of each item; notes/project.json for the whole project
   .journal/             the safety journal (normally empty)
@@ -186,9 +196,10 @@ My Novel.foliant/
 
 1. ✅ Editor, binder, crash-safe saving, snapshots, counts, real pages
 2. ✅ Automatic project backups and upload to Google Drive (through Google's API, no Drive app needed)
-3. ✅ Count history over time, sessions, comments, notes pane
+3. ✅ Count history over time, comments, notes pane
 4. ✅ Export: DOCX, PDF, EPUB, FB2, standard manuscript format, whole book or chosen parts
-5. ✅ Scrivener import, side-by-side language versions
+5. ✅ Scrivener import
+6. ✅ Search, reopening where you left off, safe upgrades between versions
 
 ## For developers
 

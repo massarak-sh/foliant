@@ -20,6 +20,9 @@ import { CommentsPanel } from './CommentsPanel'
 import { NotesPanel } from './NotesPanel'
 import { StatsDialog } from './StatsDialog'
 import { newCommentId } from '../editor/comments'
+import { selectMatch, type HighlightQuery } from '../editor/search'
+import { SearchPanel, type SearchState } from './SearchPanel'
+import type { SearchHit } from '../../../shared/search'
 
 interface Props {
   project: OpenedProject
@@ -100,6 +103,21 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
   const [activeComment, setActiveComment] = useState<string | null>(null)
   const [focusComment, setFocusComment] = useState<string | null>(null)
   const clearFocusComment = useCallback(() => setFocusComment(null), [])
+  // ---- project search ----
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [search, setSearch] = useState<SearchState>({ query: '', matchCase: false, wholeWord: false })
+  const [hits, setHits] = useState<SearchHit[] | null>(null)
+  const [searchBusy, setSearchBusy] = useState(false)
+  const [searchRev, setSearchRev] = useState(0)
+  const [current, setCurrent] = useState<{ id: string; n: number } | null>(null)
+  const [searchFocus, setSearchFocus] = useState(0)
+  const searchOpenRef = useRef(false)
+  searchOpenRef.current = searchOpen
+  const highlight = useMemo<HighlightQuery | null>(
+    () => (searchOpen && search.query.trim() ? { query: search.query, matchCase: search.matchCase, wholeWord: search.wholeWord } : null),
+    [searchOpen, search]
+  )
+  const [binderWidth, setBinderWidth] = useState<number>(() => clampBinder(pref('foliant:binderWidth', BINDER_DEFAULT)))
   const [zoom, setZoom] = useState<number>(() => pref('foliant:zoom2', 0))
   const [editor, setEditor] = useState<TipTap | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -206,6 +224,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
   )
 
   const onSaved = useCallback((r: SaveResult, docId: string) => {
+    if (searchOpenRef.current) setSearchRev((v) => v + 1)
     setToday(r.today)
     setCounts((c) => ({ ...c, [docId]: { words: r.words, chars: r.chars } }))
   }, [])
@@ -269,12 +288,148 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
     }
   }
 
+  // ---- Where she was: the open item, the scroll position and the cursor, restored on the next start ----
+  const centerRef = useRef<HTMLElement | null>(null)
+  const spotKey = `foliant:spot:${path}`
+  /** Until the saved spot has been put back, scrolling must not overwrite it. */
+  const spotPending = useRef(true)
+  const spotTimer = useRef<number | undefined>(undefined)
+  const saveSpot = useCallback(() => {
+    if (spotPending.current) return
+    window.clearTimeout(spotTimer.current)
+    spotTimer.current = window.setTimeout(() => {
+      const scroller = centerRef.current?.querySelector<HTMLElement>('.editor-scroll')
+      const doc = focusRef.current
+      const ed = doc ? handles.current.get(doc)?.editor : null
+      const spot: Spot = { sel: selected, top: scroller?.scrollTop ?? 0, doc, pos: ed && !ed.isDestroyed ? ed.state.selection.from : null }
+      setPref(spotKey, spot)
+    }, 300)
+  }, [selected, spotKey])
+  useEffect(() => {
+    const el = centerRef.current
+    if (!el) return
+    el.addEventListener('scroll', saveSpot, true)
+    el.addEventListener('keyup', saveSpot, true)
+    el.addEventListener('mouseup', saveSpot, true)
+    return () => {
+      el.removeEventListener('scroll', saveSpot, true)
+      el.removeEventListener('keyup', saveSpot, true)
+      el.removeEventListener('mouseup', saveSpot, true)
+    }
+  }, [saveSpot])
+  useEffect(() => {
+    if (!spotPending.current || !visible || !docs) return
+    const spot = pref<Spot | null>(spotKey, null)
+    if (!spot || spot.sel !== selected) {
+      spotPending.current = false
+      return
+    }
+    let cancelled = false
+    let userMoved = false
+    const el = centerRef.current
+    const stop = (): void => {
+      userMoved = true
+    }
+    el?.addEventListener('wheel', stop, { once: true })
+    el?.addEventListener('keydown', stop, { once: true })
+    el?.addEventListener('mousedown', stop, { once: true })
+    const timers: number[] = []
+    const apply = (withCursor: boolean): void => {
+      if (cancelled || userMoved) return
+      if (withCursor && spot.doc && spot.pos !== null) {
+        const ed = handles.current.get(spot.doc)?.editor
+        if (ed && !ed.isDestroyed) {
+          const pos = Math.max(1, Math.min(spot.pos, ed.state.doc.content.size - 1))
+          ed.commands.focus(pos, { scrollIntoView: false })
+        }
+      }
+      const scroller = el?.querySelector<HTMLElement>('.editor-scroll')
+      if (scroller) scroller.scrollTop = spot.top
+    }
+    // The pages are laid out over a few frames; put the scroll position back as they settle.
+    timers.push(window.setTimeout(() => apply(true), 60))
+    for (const ms of [250, 600, 1200]) timers.push(window.setTimeout(() => apply(false), ms))
+    timers.push(window.setTimeout(() => (spotPending.current = false), 1300))
+    return () => {
+      cancelled = true
+      timers.forEach((t) => window.clearTimeout(t))
+      el?.removeEventListener('wheel', stop)
+      el?.removeEventListener('keydown', stop)
+      el?.removeEventListener('mousedown', stop)
+      spotPending.current = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docs, visible])
+
+  // Search runs a moment after typing stops, and again after saves while the panel is open.
+  useEffect(() => {
+    if (!searchOpen || !search.query.trim()) {
+      setHits(null)
+      setSearchBusy(false)
+      return
+    }
+    let stale = false
+    setSearchBusy(true)
+    const t = window.setTimeout(async () => {
+      try {
+        await flushAll()
+        const r = await api().search(path, search.query, { matchCase: search.matchCase, wholeWord: search.wholeWord })
+        if (!stale) setHits(r)
+      } catch {
+        if (!stale) setHits([])
+      } finally {
+        if (!stale) setSearchBusy(false)
+      }
+    }, searchRev ? 700 : 200)
+    return () => {
+      stale = true
+      window.clearTimeout(t)
+    }
+  }, [searchOpen, search, searchRev, path])
+  useEffect(() => setCurrent(null), [search])
+
+  /** A match to show once its scene has opened. */
+  const pendingJump = useRef<{ id: string; n: number; focus: boolean } | null>(null)
+  const jumpTo = useCallback(
+    (id: string, n: number, focus: boolean, tries = 12): void => {
+      const ed = handles.current.get(id)?.editor
+      if (ed && highlight && selectMatch(ed, { ...highlight, current: n }, n, focus)) {
+        if (focus) setFocusDoc(id)
+        return
+      }
+      if (tries > 0) window.setTimeout(() => jumpTo(id, n, focus, tries - 1), 80)
+    },
+    [highlight]
+  )
+  const pickMatch = (id: string, n: number, focus = true): void => {
+    setCurrent({ id, n })
+    if (viewIds.includes(id) && docs?.some((d) => d.id === id)) jumpTo(id, n, focus)
+    else {
+      pendingJump.current = { id, n, focus }
+      void select(id)
+    }
+  }
+  useEffect(() => {
+    const j = pendingJump.current
+    if (!j || !docs?.some((d) => d.id === j.id)) return
+    pendingJump.current = null
+    jumpTo(j.id, j.n, j.focus)
+  }, [docs, jumpTo])
+
+  const openSearch = (): void => {
+    setSearchOpen(true)
+    setSearchFocus((v) => v + 1)
+  }
+
   // Keyboard shortcuts (only for the visible project).
   useEffect(() => {
     if (!visible) return
     const onKey = (e: KeyboardEvent): void => {
       if (!e.ctrlKey && !e.metaKey) return
-      if (e.altKey && e.code === 'KeyM') {
+      if (!e.altKey && e.code === 'KeyF') {
+        e.preventDefault()
+        openSearch()
+      } else if (e.altKey && e.code === 'KeyM') {
         e.preventDefault()
         addComment()
       } else if (e.altKey) {
@@ -356,6 +511,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
           : hiddenByDoc[d.id] ?? []
       }
       activeComment={d.id === focusDoc ? activeComment : null}
+      highlight={highlight && current?.id === d.id ? { ...highlight, current: current.n } : highlight}
       {...extra}
     />
   )
@@ -365,7 +521,25 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
 
   return (
     <div className="project">
+      {searchOpen ? (
+        <SearchPanel
+          width={binderWidth}
+          state={search}
+          onState={setSearch}
+          hits={hits}
+          busy={searchBusy}
+          current={current}
+          onPick={(id, n) => pickMatch(id, n, false)}
+          onClose={() => {
+            setSearchOpen(false)
+            setCurrent(null)
+          }}
+          focusTick={searchFocus}
+        />
+      ) : (
       <Binder
+        onSearch={openSearch}
+        width={binderWidth}
         binder={binder}
         counts={counts}
         selected={selected}
@@ -377,7 +551,13 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
         }}
         onExport={(id) => setExportOpen(id)}
       />
-      <main className="center-pane">
+      )}
+      <Splitter
+        width={binderWidth}
+        onChange={setBinderWidth}
+        onDone={(w) => setPref('foliant:binderWidth', w)}
+      />
+      <main className="center-pane" ref={centerRef}>
         {recovered.length > 0 && (
           <div className="banner info" data-testid="recovered-banner">
             <Icon name="check" /> Foliant recovered unsaved changes after an unexpected shutdown in:{' '}
@@ -449,7 +629,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
           <button className="tool" onClick={() => setExportOpen(null)} title="Export to Word, PDF, EPUB or FB2" data-testid="open-export">
             <Icon name="export" />
           </button>
-          <button className="tool wide" onClick={() => void saveAll()} title="Save everything now (Ctrl+S). Foliant also saves by itself as you type." data-testid="save-project">
+          <button className="tool wide" onClick={() => void saveAll()} title="Foliant saves by itself as you type. This button just saves right now (Ctrl+S). Backups are separate, spare copies: see Settings › Backups." data-testid="save-project">
             <Icon name="save" /> Save
           </button>
           <button className="tool" onClick={() => setSettingsOpen('writing')} title="Project settings: text style, page, goal, backups" data-testid="open-settings">
@@ -597,6 +777,67 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
       )}
       {toast && <div className="toast">{toast}</div>}
     </div>
+  )
+}
+
+interface Spot {
+  sel: string | null
+  top: number
+  doc: string | null
+  pos: number | null
+}
+
+const BINDER_DEFAULT = 260
+const clampBinder = (w: number): number => Math.round(Math.min(Math.max(Number(w) || BINDER_DEFAULT, 170), Math.max(260, window.innerWidth * 0.5)))
+
+/** The draggable edge between the binder and the page. Double-click puts it back. */
+function Splitter({ width, onChange, onDone }: { width: number; onChange: (w: number) => void; onDone: (w: number) => void }): React.JSX.Element {
+  const start = (e: React.PointerEvent<HTMLDivElement>): void => {
+    e.preventDefault()
+    const el = e.currentTarget
+    el.setPointerCapture(e.pointerId)
+    const x0 = e.clientX
+    let w = width
+    document.body.classList.add('resizing')
+    const move = (ev: PointerEvent): void => {
+      w = clampBinder(width + ev.clientX - x0)
+      onChange(w)
+    }
+    const up = (): void => {
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('pointercancel', up)
+      document.body.classList.remove('resizing')
+      onDone(w)
+    }
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', up)
+  }
+  const key = (e: React.KeyboardEvent): void => {
+    const step = e.shiftKey ? 40 : 10
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    const w = clampBinder(width + (e.key === 'ArrowRight' ? step : -step))
+    onChange(w)
+    onDone(w)
+  }
+  return (
+    <div
+      className="splitter"
+      role="separator"
+      aria-orientation="vertical"
+      aria-valuenow={width}
+      tabIndex={0}
+      title="Drag to make the binder wider or narrower (double-click: back to normal)"
+      onPointerDown={start}
+      onKeyDown={key}
+      onDoubleClick={() => {
+        onChange(BINDER_DEFAULT)
+        onDone(BINDER_DEFAULT)
+      }}
+      data-testid="binder-splitter"
+    />
   )
 }
 

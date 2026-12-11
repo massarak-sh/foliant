@@ -89,19 +89,38 @@ input:focus, select:focus { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px
 /* ---------- app frame & tabs ---------- */
 .app { display: flex; flex-direction: column; height: 100%; }
 .tabbar {
-  display: flex; align-items: center; gap: 4px; padding: 6px 8px;
-  background: var(--sidebar); border-bottom: 1px solid var(--line); flex: none; overflow-x: auto;
+  display: flex; align-items: flex-end; gap: 0; padding: 7px 10px 0; min-height: 40px;
+  background: #e6e6ea; border-bottom: 1px solid rgb(0 0 0 / 12%); flex: none; overflow-x: auto; overflow-y: hidden;
 }
+/* Project tabs: shaped like real tabs, the open one joined to the page below it. */
 .tab {
-  display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 12px; max-width: 240px;
-  border: 0; border-radius: 7px; background: transparent; color: var(--ink-2); cursor: pointer; user-select: none; font-weight: 500;
+  position: relative; display: flex; align-items: center; gap: 6px; height: 33px; padding: 0 6px 0 14px;
+  min-width: 110px; max-width: 230px; margin-bottom: -1px;
+  border: 1px solid transparent; border-bottom: 0; border-radius: 9px 9px 0 0;
+  background: transparent; color: var(--ink-2); cursor: pointer; user-select: none; font-weight: 500;
 }
-.tab:hover { background: var(--hover); }
-.tab.active { background: var(--panel); color: var(--ink); box-shadow: var(--shadow-sm); }
-.tab.home, .tab.add { padding: 0 8px; }
-.tab.add { color: var(--muted); font-size: 17px; font-weight: 400; }
-.tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tab-close { border: 0; background: transparent; width: 18px; height: 18px; border-radius: 5px; cursor: pointer; color: var(--muted); font-size: 15px; line-height: 1; opacity: 0; }
+.tab:not(.home):not(.add)::before {
+  content: ''; position: absolute; left: -1px; top: 9px; bottom: 9px; width: 1px; background: rgb(0 0 0 / 14%);
+}
+.tab:hover:not(.active) { background: rgb(255 255 255 / 45%); }
+.tab.active {
+  background: var(--sidebar); color: var(--ink); border-color: rgb(0 0 0 / 12%); z-index: 1;
+  box-shadow: 0 -1px 3px rgb(0 0 0 / 4%);
+}
+.tab.active::before, .tab.active + .tab::before, .tab:hover::before, .tab:hover + .tab::before, .tab.home + .tab::before { display: none; }
+.tab.active::after {
+  /* covers the bar's bottom line under the open tab */
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--sidebar);
+}
+.tab.home, .tab.add {
+  min-width: 0; height: 28px; padding: 0 8px; margin: 0 4px 4px 0; align-self: flex-end; border-radius: 7px; border: 0;
+}
+.tab.home.active { background: var(--panel); box-shadow: var(--shadow-sm); }
+.tab.home.active::after { display: none; }
+.tab.home:hover:not(.active), .tab.add:hover { background: rgb(0 0 0 / 6%); }
+.tab.add { color: var(--muted); font-size: 17px; font-weight: 400; margin-left: 4px; }
+.tab-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-close { flex: none; border: 0; background: transparent; width: 18px; height: 18px; border-radius: 5px; cursor: pointer; color: var(--muted); font-size: 15px; line-height: 1; opacity: 0; }
 .tab:hover .tab-close, .tab.active .tab-close { opacity: 1; }
 .tab-close:hover { background: var(--press); color: var(--ink); }
 .tab-body { flex: 1; min-height: 0; display: flex; }
@@ -128,7 +147,7 @@ input:focus, select:focus { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px
 
 /* ---------- project layout ---------- */
 .project { display: flex; height: 100%; width: 100%; position: relative; }
-.binder { width: 260px; flex: none; background: var(--sidebar); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.binder { width: 260px; min-width: 0; flex: none; background: var(--sidebar); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .center-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--canvas); }
 .side { width: 310px; flex: none; background: var(--sidebar); border-left: 1px solid var(--line); overflow: auto; display: flex; flex-direction: column; }
 .side-head { display: flex; align-items: center; gap: 8px; padding: 10px 10px 0 12px; }
@@ -445,3 +464,41 @@ select.block { width: 100%; }
 
 /* ---------- import ---------- */
 .import-report ul { margin: 4px 0 0 18px; padding: 0; }
+
+/* ---------- resizable binder ---------- */
+.splitter { flex: none; width: 7px; margin: 0 -4px 0 -3px; position: relative; z-index: 5; cursor: col-resize; outline: none; }
+.splitter::after { content: ''; position: absolute; left: 3px; top: 0; bottom: 0; width: 1px; background: transparent; transition: background .12s; }
+.splitter:hover::after, .splitter:focus-visible::after, body.resizing .splitter::after { background: var(--accent); width: 2px; left: 2px; }
+body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
+
+/* ---------- project search ---------- */
+.search-panel .search-head { padding: 10px 10px 6px; display: grid; gap: 6px; border-bottom: 1px solid var(--line-2); }
+.search-box { display: flex; align-items: center; gap: 6px; background: var(--panel); border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); padding: 0 2px 0 8px; color: var(--muted); }
+.search-box:focus-within { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px var(--accent-soft); }
+.search-box input[type=text] { flex: 1; min-width: 0; box-shadow: none !important; padding: 0 2px; background: transparent; color: var(--ink); }
+.search-opts { display: flex; gap: 12px; font-size: 12px; color: var(--ink-2); }
+.search-opts label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.search-summary { display: flex; align-items: center; font-size: 12px; color: var(--ink-2); min-height: 24px; }
+.search-summary .flip { display: inline-flex; transform: rotate(180deg); }
+.search-results { flex: 1; overflow: auto; padding: 6px 8px 16px; }
+.search-hint { padding: 6px 4px; line-height: 1.45; }
+.search-hit-item { margin-bottom: 8px; }
+.search-hit-item .area-title { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 10px 4px 4px; }
+.search-item-title { display: flex; width: 100%; align-items: center; gap: 6px; border: 0; background: transparent; padding: 5px 6px; border-radius: 6px; cursor: pointer; font-weight: 600; text-align: left; }
+.search-item-title:hover { background: var(--hover); }
+.search-item-title.on { color: var(--accent); }
+.search-item-title .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-item-title .count { font-size: 11px; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.search-snippet { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 4px 6px 4px 14px; border-radius: 6px; cursor: pointer; font-size: 12px; line-height: 1.4; color: var(--ink-2); }
+.search-snippet:hover { background: var(--hover); }
+.search-snippet.on { background: var(--accent-soft); color: var(--ink); }
+.search-snippet mark { background: #ffe08a; color: inherit; border-radius: 2px; padding: 0 1px; }
+.search-more { padding: 2px 6px 0 14px; }
+.ProseMirror .search-hit { background: #ffe58f; border-radius: 2px; }
+.ProseMirror .search-hit.current { background: #ffb340; box-shadow: 0 0 0 1px #ff9500; }
+
+/* ---------- saving vs backups explainer ---------- */
+.explain { display: grid; gap: 8px; background: var(--sidebar); border-radius: 10px; padding: 12px 14px; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+.explain b { color: var(--ink); font-weight: 600; }
+.search-item-title:focus, .search-snippet:focus { outline: none; }
+.search-item-title:focus-visible, .search-snippet:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-soft); }

@@ -98,10 +98,23 @@ export function BackupDialog({ projectPath, projectTitle, onClose, onRestored, e
 
   const body = (
     <>
-        <p className="hint">
-          Foliant packs the whole project (text, binder, snapshots, settings) into one zip file, checks it, and keeps it in your backup folder.
-          Unzip any backup and you get a normal project folder.
-        </p>
+        <div className="explain" data-testid="save-vs-backup">
+          <div>
+            <b>Saving</b> keeps your project folder up to date. Foliant saves every change by itself, about a second after you stop
+            typing, and checks it on disk. The Save button only does that right away; you never need to press it.
+          </div>
+          <div>
+            <b>Backups</b> are spare copies of the whole project (text, binder, snapshots, settings), kept in a different folder.
+            {s.enabled
+              ? ` Foliant makes one every ${s.everyMinutes} minutes while something changes${s.onClose ? ' and when you close the project' : ''}, and keeps the last ${s.keepLast}.`
+              : ' Automatic backups are switched off below.'}{' '}
+            If the project folder is ever lost or damaged, or you want the book as it was yesterday, you restore a backup. Putting the
+            backup folder in Google Drive also keeps a copy off this computer.
+          </div>
+          <div className="muted">
+            <b>Snapshots</b> (in the sidebar) are different again: a saved version of one scene that you can compare with and go back to.
+          </div>
+        </div>
 
         {message && <div className={`banner ${message.error ? 'error' : 'info'}`} style={{ margin: '10px 0 0' }}>{message.text}</div>}
 
