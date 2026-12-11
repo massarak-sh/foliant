@@ -1,0 +1,22 @@
+{
+ "formatVersion": 1,
+ "id": "tr1",
+ "lang": "primary",
+ "content": {
+  "type": "doc",
+  "content": [
+   {
+    "type": "paragraph",
+    "content": [
+     {
+      "type": "text",
+      "text": "An old opening."
+     }
+    ]
+   }
+  ]
+ },
+ "words": 3,
+ "chars": 0,
+ "modified": "2026-11-28T19:00:00.000Z"
+}

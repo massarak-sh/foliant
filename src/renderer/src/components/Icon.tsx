@@ -38,7 +38,7 @@ const paths: Record<string, string> = {
   notes: 'M6 3h12v18H6zM9 7h6M9 11h6M9 15h4',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   export: 'M12 15V3M7 8l5-5 5 5M5 13v7h14v-7',
-  translate: 'M4 5h8M8 3v2M10 5c-1 4-3.5 7-6 8.5M6 9c1 2 2.6 3.6 4.5 4.5M13 21l4-10 4 10M14.5 17.5h5',
+  search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 21 21',
   backup: 'M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4 4 0 0 1-1 7.9M12 12v8M9 15l3-3 3 3'
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { BinderFile, BinderItem, SessionRecord, StatsFile } from '../../../shared/types'
-import { dailySeries, niceTicks, parseDay, sessionMinutes, summarize, weeklySeries, type Period } from '../../../shared/stats'
+import type { BinderFile, BinderItem, StatsFile } from '../../../shared/types'
+import { dailySeries, niceTicks, parseDay, summarize, weeklySeries, type Period } from '../../../shared/stats'
 import { dayKey } from '../../../shared/text'
 import { totalWords } from '../../../shared/binder'
 import { api } from '../api'
@@ -11,11 +11,10 @@ interface Props {
   binder: BinderFile
   counts: Record<string, { words: number; chars: number }>
   goal: number
-  session: { added: number; removed: number }
   onClose: () => void
 }
 
-type Tab = 'history' | 'sessions' | 'chapters'
+type Tab = 'history' | 'chapters'
 type Range = 14 | 30 | 90 | 365
 
 const fmt = (n: number): string => n.toLocaleString()
@@ -26,8 +25,8 @@ const dayLabel = (key: string, opts: Intl.DateTimeFormatOptions = { day: 'numeri
 const periodLabel = (p: Period): string =>
   p.key === p.end ? dayLabel(p.key, { weekday: 'short', day: 'numeric', month: 'short' }) : `${dayLabel(p.key)} – ${dayLabel(p.end)}`
 
-export function StatsDialog({ projectPath, binder, counts, goal, session, onClose }: Props): React.JSX.Element {
-  const [data, setData] = useState<{ stats: StatsFile; sessions: SessionRecord[] } | null>(null)
+export function StatsDialog({ projectPath, binder, counts, goal, onClose }: Props): React.JSX.Element {
+  const [data, setData] = useState<{ stats: StatsFile } | null>(null)
   const [tab, setTab] = useState<Tab>('history')
   const [range, setRange] = useState<Range>(30)
 
@@ -57,7 +56,6 @@ export function StatsDialog({ projectPath, binder, counts, goal, session, onClos
           <h3>Statistics</h3>
           <div className="segmented">
             <button className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>History</button>
-            <button className={tab === 'sessions' ? 'on' : ''} onClick={() => setTab('sessions')} data-testid="stats-tab-sessions">Sessions</button>
             <button className={tab === 'chapters' ? 'on' : ''} onClick={() => setTab('chapters')} data-testid="stats-tab-chapters">By chapter</button>
           </div>
           <span className="grow" />
@@ -75,7 +73,6 @@ export function StatsDialog({ projectPath, binder, counts, goal, session, onClos
                 value={`${signed(todayNet)} net`}
                 sub={<><span className="plus">+{fmt(today?.added ?? 0)}</span> <span className="minus">−{fmt(today?.removed ?? 0)}</span>{goal > 0 ? ` · goal ${fmt(goal)}` : ''}</>}
               />
-              <Tile label="This session" value={`${signed(session.added - session.removed)} net`} sub={<><span className="plus">+{fmt(session.added)}</span> <span className="minus">−{fmt(session.removed)}</span></>} />
               <Tile label="Last 7 days" value={`${signed(sum.week)} net`} sub={`This month: ${signed(sum.month)}`} />
               <Tile label="Daily average" value={fmt(sum.average)} sub={`on ${sum.daysWritten30} of the last 30 days`} />
               <Tile label="Streak" value={`${sum.streak} day${sum.streak === 1 ? '' : 's'}`} sub={sum.best ? `Best day: +${fmt(sum.best.added)} (${dayLabel(sum.best.day)})` : 'Days in a row with new words'} />
@@ -119,7 +116,6 @@ export function StatsDialog({ projectPath, binder, counts, goal, session, onClos
           </>
         )}
 
-        {tab === 'sessions' && <Sessions sessions={data?.sessions ?? []} />}
         {tab === 'chapters' && <Chapters binder={binder} counts={counts} total={manuscript} />}
       </div>
     </div>
@@ -294,38 +290,6 @@ function LengthChart({ series }: { series: Period[] }): React.JSX.Element {
   )
 }
 
-function Sessions({ sessions }: { sessions: SessionRecord[] }): React.JSX.Element {
-  const list = [...sessions].reverse().slice(0, 100)
-  if (!list.length) return <p className="muted center pad">No writing sessions yet. A session lasts from opening the project to closing it.</p>
-  return (
-    <div className="table-scroll">
-      <table className="stats-table" data-testid="sessions-table">
-        <thead>
-          <tr><th>Date</th><th>Time</th><th>Length</th><th>Written</th><th>Cut</th><th>Net</th></tr>
-        </thead>
-        <tbody>
-          {list.map((s) => {
-            const st = new Date(s.start)
-            const en = new Date(s.end)
-            const m = sessionMinutes(s)
-            const t = (d: Date): string => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            return (
-              <tr key={s.start}>
-                <td>{st.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: st.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })}</td>
-                <td>{t(st)} – {t(en)}</td>
-                <td>{m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`}</td>
-                <td className="plus">+{fmt(s.added)}</td>
-                <td className="minus">−{fmt(s.removed)}</td>
-                <td>{signed(s.added - s.removed)}</td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-      <p className="hint">Time is from the first to the last change in the session.</p>
-    </div>
-  )
-}
 
 function totalChars(item: BinderItem, counts: Record<string, { chars: number }>): number {
   let n = counts[item.id]?.chars ?? 0

@@ -21,11 +21,16 @@ import type {
   ExportResult
 } from '../shared/types'
 
+import type { SearchHit, SearchOptions } from '../shared/search'
+
 const call = <T>(channel: string, ...args: unknown[]): Promise<T> => ipcRenderer.invoke(channel, ...args)
 
 const api = {
   info: () => call<{ version: string; defaultDir: string; platform: string }>('app:info'),
   recent: () => call<RecentProject[]>('app:recent'),
+  /** The projects that were open when Foliant was last closed. */
+  openTabs: () => call<{ open: string[]; active: string | null }>('app:openTabs'),
+  saveOpenTabs: (t: { open: string[]; active: string | null }) => call<void>('app:saveOpenTabs', t),
   forgetRecent: (p: string) => call<void>('app:forgetRecent', p),
   showInFolder: (p: string) => call<void>('app:showInFolder', p),
   chooseFolder: (defaultPath?: string) => call<string | null>('dialog:chooseFolder', defaultPath),
@@ -42,6 +47,8 @@ const api = {
   saveManifest: (p: string, m: Manifest) => call<void>('project:saveManifest', p, m),
   emptyTrash: (p: string) => call<BinderFile>('project:emptyTrash', p),
   flushProject: (p: string) => call<void>('project:flush', p),
+  /** Finds text in every scene of the project (saved text; flush first). */
+  search: (p: string, query: string, opts: SearchOptions) => call<SearchHit[]>('project:search', p, query, opts),
 
   loadDoc: (p: string, id: string) => call<DocFile>('doc:load', p, id),
   saveDoc: (p: string, id: string, content: RichDoc, t?: number) => call<SaveResult>('doc:save', p, id, content, t),

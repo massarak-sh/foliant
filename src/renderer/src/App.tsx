@@ -18,6 +18,41 @@ export function App(): React.JSX.Element {
     api().onFlushRequest(flushAll)
   }, [])
 
+  // Reopen the projects that were open last time, in the same order, with the same one in front.
+  const [restored, setRestored] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const last = await api().openTabs()
+        const opened: OpenedProject[] = []
+        const missing: string[] = []
+        for (const p of last.open) {
+          try {
+            opened.push(await api().openProject(p))
+          } catch (e) {
+            missing.push(`${p}: ${cleanError(e)}`)
+          }
+        }
+        if (cancelled) return
+        if (opened.length) {
+          setProjects((list) => [...opened.filter((o) => !list.some((x) => x.path === o.path)), ...list])
+          setActive(last.active && opened.some((o) => o.path === last.active) ? last.active : null)
+        }
+        if (missing.length) setError(`Couldn't reopen ${missing.length === 1 ? 'a project' : `${missing.length} projects`} from last time: ${missing.join('; ')}`)
+      } finally {
+        if (!cancelled) setRestored(true)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  useEffect(() => {
+    if (!restored) return
+    void api().saveOpenTabs({ open: projects.map((p) => p.path), active })
+  }, [restored, projects, active])
+
   const addProject = useCallback((p: OpenedProject | null) => {
     if (!p) return
     setProjects((list) => (list.some((x) => x.path === p.path) ? list : [...list, p]))

@@ -10,8 +10,7 @@ import { Editor, type EditorHandle, type SaveStatus } from './Editor'
 import { Toolbar } from './Toolbar'
 import { SnapshotsPanel, formatWhen } from './Snapshots'
 import { SettingsDialog, type SettingsTab } from './SettingsDialog'
-import { baseId, docKey, keyLang, languageName, PRIMARY, translations } from '../../../shared/translation'
-import { updateItem } from '../../../shared/binder'
+import { baseId } from '../../../shared/translation'
 import { ExportDialog } from './ExportDialog'
 import { Icon } from './Icon'
 import { flushAll } from '../flush'
@@ -21,6 +20,9 @@ import { CommentsPanel } from './CommentsPanel'
 import { NotesPanel } from './NotesPanel'
 import { StatsDialog } from './StatsDialog'
 import { newCommentId } from '../editor/comments'
+import { selectMatch, type HighlightQuery } from '../editor/search'
+import { SearchPanel, type SearchState } from './SearchPanel'
+import type { SearchHit } from '../../../shared/search'
 
 interface Props {
   project: OpenedProject
@@ -54,7 +56,6 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
   const [manifest, setManifest] = useState<Manifest>(project.manifest)
   const [counts, setCounts] = useState(project.counts)
   const [today, setToday] = useState<DayStats>(project.stats.days[dayKey()] ?? { added: 0, removed: 0, total: 0 })
-  const [session, setSession] = useState({ added: 0, removed: 0 })
   const [selected, setSelected] = useState<string | null>(() => {
     const last = pref<string | null>(`foliant:last:${path}`, null)
     if (last && findItem(project.binder, last)) return last
@@ -92,10 +93,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
   const [toast, setToast] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState<false | SettingsTab>(false)
   const [imported, setImported] = useState(project.imported ?? null)
-  /** The translation shown side by side with the original (a language code), or none. */
-  const [transLangRaw, setTransLangRaw] = useState<string | null>(() => pref<string | null>(`foliant:trans:${path}`, null))
-  const transLang = transLangRaw && transLangRaw !== PRIMARY && manifest.languages.some((l) => l.code === transLangRaw) ? transLangRaw : null
-  const [tdocs, setTdocs] = useState<Record<string, RichDoc> | null>(null)
+  const [upgraded, setUpgraded] = useState(project.upgraded ?? null)
   /** Export dialog: false = closed, null = whole manuscript, id = start with that binder item. */
   const [exportOpen, setExportOpen] = useState<false | null | string>(false)
   const [statsOpen, setStatsOpen] = useState(false)
@@ -105,6 +103,21 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
   const [activeComment, setActiveComment] = useState<string | null>(null)
   const [focusComment, setFocusComment] = useState<string | null>(null)
   const clearFocusComment = useCallback(() => setFocusComment(null), [])
+  // ---- project search ----
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [search, setSearch] = useState<SearchState>({ query: '', matchCase: false, wholeWord: false })
+  const [hits, setHits] = useState<SearchHit[] | null>(null)
+  const [searchBusy, setSearchBusy] = useState(false)
+  const [searchRev, setSearchRev] = useState(0)
+  const [current, setCurrent] = useState<{ id: string; n: number } | null>(null)
+  const [searchFocus, setSearchFocus] = useState(0)
+  const searchOpenRef = useRef(false)
+  searchOpenRef.current = searchOpen
+  const highlight = useMemo<HighlightQuery | null>(
+    () => (searchOpen && search.query.trim() ? { query: search.query, matchCase: search.matchCase, wholeWord: search.wholeWord } : null),
+    [searchOpen, search]
+  )
+  const [binderWidth, setBinderWidth] = useState<number>(() => clampBinder(pref('foliant:binderWidth', BINDER_DEFAULT)))
   const [zoom, setZoom] = useState<number>(() => pref('foliant:zoom2', 0))
   const [editor, setEditor] = useState<TipTap | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -167,50 +180,26 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
     const seq = ++loadSeq.current
     setLoadError(null)
     const cur = focusRef.current
-    if (!cur || !ids.includes(baseId(cur)) || (keyLang(cur) !== PRIMARY && keyLang(cur) !== transLang)) setFocusDoc(ids[0] ?? null)
-    const keys = transLang ? ids.map((id) => docKey(id, transLang)) : []
-    Promise.all([...ids, ...keys].map((id) => api().loadDoc(path, id)))
+    if (!cur || !ids.includes(baseId(cur))) setFocusDoc(ids[0] ?? null)
+    Promise.all(ids.map((id) => api().loadDoc(path, id)))
       .then((all) => {
         if (seq !== loadSeq.current) return
-        const list = all.slice(0, ids.length)
-        const tlist = all.slice(ids.length)
-        setDocs(list.map((d) => ({ id: d.id, content: d.content })))
-        setTdocs(transLang ? Object.fromEntries(tlist.map((d) => [d.id, d.content])) : null)
+        setDocs(all.map((d) => ({ id: d.id, content: d.content })))
         setLiveMap(Object.fromEntries(all.map((d) => [d.id, { words: d.words, chars: d.chars }])))
         const newest = all.map((d) => d.modified).filter(Boolean).sort().pop()
         setStatus({ state: 'saved', at: newest ?? '' })
       })
       .catch((e) => seq === loadSeq.current && setLoadError(cleanError(e)))
     // Which comments are resolved, so they stay unhighlighted in every scene of the view.
-    if (ids.length > 1 || keys.length) {
-      void Promise.all([...ids, ...keys].map((id) => api().loadComments(path, id).catch(() => null))).then((files) => {
+    if (ids.length > 1) {
+      void Promise.all(ids.map((id) => api().loadComments(path, id).catch(() => null))).then((files) => {
         if (seq !== loadSeq.current) return
         const out: Record<string, string[]> = {}
         for (const f of files) if (f) out[f.docId] = f.comments.filter((c) => c.resolved || c.deleted).map((c) => c.id)
         setHiddenByDoc(out)
       })
     }
-  }, [path, selected, viewKey, transLang])
-
-  const chooseTranslation = async (code: string): Promise<void> => {
-    if (code === '__add') {
-      setSettingsOpen('languages')
-      return
-    }
-    await flushAll()
-    await comments.flush()
-    setPageCounts({})
-    setActiveComment(null)
-    const next = code || null
-    setTransLangRaw(next)
-    setPref(`foliant:trans:${path}`, next)
-  }
-
-  const renameTranslated = (id: string, lang: string, title: string): void => {
-    const it = findItem(binder, id)
-    if (!it) return
-    changeBinder(updateItem(binder, id, { titles: { ...it.titles, [lang]: title } }))
-  }
+  }, [path, selected, viewKey])
 
   const select = useCallback(async (id: string) => {
     if (id === selected) return
@@ -235,8 +224,8 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
   )
 
   const onSaved = useCallback((r: SaveResult, docId: string) => {
+    if (searchOpenRef.current) setSearchRev((v) => v + 1)
     setToday(r.today)
-    setSession(r.session)
     setCounts((c) => ({ ...c, [docId]: { words: r.words, chars: r.chars } }))
   }, [])
 
@@ -299,12 +288,148 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
     }
   }
 
+  // ---- Where she was: the open item, the scroll position and the cursor, restored on the next start ----
+  const centerRef = useRef<HTMLElement | null>(null)
+  const spotKey = `foliant:spot:${path}`
+  /** Until the saved spot has been put back, scrolling must not overwrite it. */
+  const spotPending = useRef(true)
+  const spotTimer = useRef<number | undefined>(undefined)
+  const saveSpot = useCallback(() => {
+    if (spotPending.current) return
+    window.clearTimeout(spotTimer.current)
+    spotTimer.current = window.setTimeout(() => {
+      const scroller = centerRef.current?.querySelector<HTMLElement>('.editor-scroll')
+      const doc = focusRef.current
+      const ed = doc ? handles.current.get(doc)?.editor : null
+      const spot: Spot = { sel: selected, top: scroller?.scrollTop ?? 0, doc, pos: ed && !ed.isDestroyed ? ed.state.selection.from : null }
+      setPref(spotKey, spot)
+    }, 300)
+  }, [selected, spotKey])
+  useEffect(() => {
+    const el = centerRef.current
+    if (!el) return
+    el.addEventListener('scroll', saveSpot, true)
+    el.addEventListener('keyup', saveSpot, true)
+    el.addEventListener('mouseup', saveSpot, true)
+    return () => {
+      el.removeEventListener('scroll', saveSpot, true)
+      el.removeEventListener('keyup', saveSpot, true)
+      el.removeEventListener('mouseup', saveSpot, true)
+    }
+  }, [saveSpot])
+  useEffect(() => {
+    if (!spotPending.current || !visible || !docs) return
+    const spot = pref<Spot | null>(spotKey, null)
+    if (!spot || spot.sel !== selected) {
+      spotPending.current = false
+      return
+    }
+    let cancelled = false
+    let userMoved = false
+    const el = centerRef.current
+    const stop = (): void => {
+      userMoved = true
+    }
+    el?.addEventListener('wheel', stop, { once: true })
+    el?.addEventListener('keydown', stop, { once: true })
+    el?.addEventListener('mousedown', stop, { once: true })
+    const timers: number[] = []
+    const apply = (withCursor: boolean): void => {
+      if (cancelled || userMoved) return
+      if (withCursor && spot.doc && spot.pos !== null) {
+        const ed = handles.current.get(spot.doc)?.editor
+        if (ed && !ed.isDestroyed) {
+          const pos = Math.max(1, Math.min(spot.pos, ed.state.doc.content.size - 1))
+          ed.commands.focus(pos, { scrollIntoView: false })
+        }
+      }
+      const scroller = el?.querySelector<HTMLElement>('.editor-scroll')
+      if (scroller) scroller.scrollTop = spot.top
+    }
+    // The pages are laid out over a few frames; put the scroll position back as they settle.
+    timers.push(window.setTimeout(() => apply(true), 60))
+    for (const ms of [250, 600, 1200]) timers.push(window.setTimeout(() => apply(false), ms))
+    timers.push(window.setTimeout(() => (spotPending.current = false), 1300))
+    return () => {
+      cancelled = true
+      timers.forEach((t) => window.clearTimeout(t))
+      el?.removeEventListener('wheel', stop)
+      el?.removeEventListener('keydown', stop)
+      el?.removeEventListener('mousedown', stop)
+      spotPending.current = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docs, visible])
+
+  // Search runs a moment after typing stops, and again after saves while the panel is open.
+  useEffect(() => {
+    if (!searchOpen || !search.query.trim()) {
+      setHits(null)
+      setSearchBusy(false)
+      return
+    }
+    let stale = false
+    setSearchBusy(true)
+    const t = window.setTimeout(async () => {
+      try {
+        await flushAll()
+        const r = await api().search(path, search.query, { matchCase: search.matchCase, wholeWord: search.wholeWord })
+        if (!stale) setHits(r)
+      } catch {
+        if (!stale) setHits([])
+      } finally {
+        if (!stale) setSearchBusy(false)
+      }
+    }, searchRev ? 700 : 200)
+    return () => {
+      stale = true
+      window.clearTimeout(t)
+    }
+  }, [searchOpen, search, searchRev, path])
+  useEffect(() => setCurrent(null), [search])
+
+  /** A match to show once its scene has opened. */
+  const pendingJump = useRef<{ id: string; n: number; focus: boolean } | null>(null)
+  const jumpTo = useCallback(
+    (id: string, n: number, focus: boolean, tries = 12): void => {
+      const ed = handles.current.get(id)?.editor
+      if (ed && highlight && selectMatch(ed, { ...highlight, current: n }, n, focus)) {
+        if (focus) setFocusDoc(id)
+        return
+      }
+      if (tries > 0) window.setTimeout(() => jumpTo(id, n, focus, tries - 1), 80)
+    },
+    [highlight]
+  )
+  const pickMatch = (id: string, n: number, focus = true): void => {
+    setCurrent({ id, n })
+    if (viewIds.includes(id) && docs?.some((d) => d.id === id)) jumpTo(id, n, focus)
+    else {
+      pendingJump.current = { id, n, focus }
+      void select(id)
+    }
+  }
+  useEffect(() => {
+    const j = pendingJump.current
+    if (!j || !docs?.some((d) => d.id === j.id)) return
+    pendingJump.current = null
+    jumpTo(j.id, j.n, j.focus)
+  }, [docs, jumpTo])
+
+  const openSearch = (): void => {
+    setSearchOpen(true)
+    setSearchFocus((v) => v + 1)
+  }
+
   // Keyboard shortcuts (only for the visible project).
   useEffect(() => {
     if (!visible) return
     const onKey = (e: KeyboardEvent): void => {
       if (!e.ctrlKey && !e.metaKey) return
-      if (e.altKey && e.code === 'KeyM') {
+      if (!e.altKey && e.code === 'KeyF') {
+        e.preventDefault()
+        openSearch()
+      } else if (e.altKey && e.code === 'KeyM') {
         e.preventDefault()
         addComment()
       } else if (e.altKey) {
@@ -340,12 +465,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
 
   const item = selected ? findItem(binder, selected) : undefined
   const focusItem = focusDoc ? findItem(binder, baseId(focusDoc)) : undefined
-  const focusLang = focusDoc ? keyLang(focusDoc) : PRIMARY
-  const focusTitle = focusItem ? (focusLang !== PRIMARY ? `${focusItem.title} · ${languageName(manifest.languages, focusLang)}` : focusItem.title) : ''
-  const langs = translations(manifest.languages)
-  const transLive = transLang
-    ? viewIds.reduce((n, id) => n + ((liveMap[docKey(id, transLang)] ?? counts[docKey(id, transLang)])?.words ?? 0), 0)
-    : 0
+  const focusTitle = focusItem?.title ?? ''
   const live = viewIds.length
     ? viewIds.reduce((acc, id) => {
         const c = liveMap[id] ?? counts[id]
@@ -391,6 +511,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
           : hiddenByDoc[d.id] ?? []
       }
       activeComment={d.id === focusDoc ? activeComment : null}
+      highlight={highlight && current?.id === d.id ? { ...highlight, current: current.n } : highlight}
       {...extra}
     />
   )
@@ -400,7 +521,25 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
 
   return (
     <div className="project">
+      {searchOpen ? (
+        <SearchPanel
+          width={binderWidth}
+          state={search}
+          onState={setSearch}
+          hits={hits}
+          busy={searchBusy}
+          current={current}
+          onPick={(id, n) => pickMatch(id, n, false)}
+          onClose={() => {
+            setSearchOpen(false)
+            setCurrent(null)
+          }}
+          focusTick={searchFocus}
+        />
+      ) : (
       <Binder
+        onSearch={openSearch}
+        width={binderWidth}
         binder={binder}
         counts={counts}
         selected={selected}
@@ -412,12 +551,33 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
         }}
         onExport={(id) => setExportOpen(id)}
       />
-      <main className="center-pane">
+      )}
+      <Splitter
+        width={binderWidth}
+        onChange={setBinderWidth}
+        onDone={(w) => setPref('foliant:binderWidth', w)}
+      />
+      <main className="center-pane" ref={centerRef}>
         {recovered.length > 0 && (
           <div className="banner info" data-testid="recovered-banner">
             <Icon name="check" /> Foliant recovered unsaved changes after an unexpected shutdown in:{' '}
             {recovered.map((id) => findItem(binder, id)?.title ?? 'an item').join(', ')}. Nothing was lost.
             <button className="icon-btn subtle" onClick={() => setRecovered([])} aria-label="Dismiss">
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+        )}
+        {upgraded && (
+          <div className="banner info" data-testid="upgrade-banner">
+            <Icon name="check" />
+            <div className="grow">
+              This version of Foliant updated how the project is stored. All your text, snapshots and settings were kept, and a
+              copy of the project exactly as it was before was saved first.
+            </div>
+            <button className="btn small" onClick={() => void api().showBackupFile(upgraded.safetyCopy)} title={upgraded.safetyCopy}>
+              Show the copy
+            </button>
+            <button className="icon-btn subtle" onClick={() => setUpgraded(null)} aria-label="Dismiss">
               <Icon name="close" size={14} />
             </button>
           </div>
@@ -458,30 +618,18 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
             {multi && <span className="muted"> · {viewIds.length} {viewIds.length === 1 ? 'item' : 'items'}, one after another</span>}
           </span>
           <span className="grow" />
-          <label className={`lang-pick ${transLang ? 'on' : ''}`} title="Write a translation side by side with the original">
-            <Icon name="translate" />
-            <select className="tool-select" value={transLang ?? ''} onChange={(e) => void chooseTranslation(e.target.value)} data-testid="lang-select">
-              <option value="">{langs.length ? 'No translation' : 'Translation'}</option>
-              {langs.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.name} side by side
-                </option>
-              ))}
-              <option value="__add">Add a language…</option>
-            </select>
-          </label>
           {!sideOpen && (
             <button className="tool" onClick={() => showSide(sideTab)} title="Show the sidebar (comments, notes, snapshots)" data-testid="open-sidebar">
               <Icon name="sidebar" />
             </button>
           )}
-          <button className="tool" onClick={() => setStatsOpen(true)} title="Statistics: word counts over time, sessions, chapters" data-testid="open-stats">
+          <button className="tool" onClick={() => setStatsOpen(true)} title="Statistics: word counts over time and by chapter" data-testid="open-stats">
             <Icon name="chart" />
           </button>
           <button className="tool" onClick={() => setExportOpen(null)} title="Export to Word, PDF, EPUB or FB2" data-testid="open-export">
             <Icon name="export" />
           </button>
-          <button className="tool wide" onClick={() => void saveAll()} title="Save everything now (Ctrl+S). Foliant also saves by itself as you type." data-testid="save-project">
+          <button className="tool wide" onClick={() => void saveAll()} title="Foliant saves by itself as you type. This button just saves right now (Ctrl+S). Backups are separate, spare copies: see Settings › Backups." data-testid="save-project">
             <Icon name="save" /> Save
           </button>
           <button className="tool" onClick={() => setSettingsOpen('writing')} title="Project settings: text style, page, goal, backups" data-testid="open-settings">
@@ -489,43 +637,8 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
           </button>
         </div>
         {loadError && <div className="banner error">Couldn't open this item: {loadError}</div>}
-        {docs && item && docs.length > 0 && docs.map((d) => d.id).join(',') === viewKey && (!transLang || tdocs) ? (
-          transLang && tdocs ? (
-            <div className="editor-scroll multi" ref={multiRef} data-testid="side-by-side">
-              {docs.map((d, i) => {
-                const it = findItem(binder, d.id)
-                const key = docKey(d.id, transLang)
-                const half = Math.max(240, (scrollW - 18) / 2)
-                const before = docs.slice(0, i)
-                const firstO = 1 + before.reduce((n, x) => n + (pageCounts[x.id] ?? 1), 0)
-                const firstT = 1 + before.reduce((n, x) => n + (pageCounts[docKey(x.id, transLang)] ?? 1), 0)
-                const pc = (k: string) => (n: number) => setPageCounts((c) => (c[k] === n ? c : { ...c, [k]: n }))
-                return (
-                  <div key={d.id} className="pair-row">
-                    <section className={`pair-col ${focusDoc === d.id ? 'focused' : ''}`}>
-                      <span className="lang-tag">{languageName(manifest.languages, PRIMARY)}</span>
-                      <button className="part-title" onClick={() => void select(d.id)} title={multi ? 'Open only this item' : undefined}>
-                        {it?.title ?? ''}
-                      </button>
-                      {renderEditor(d, { embeddedWidth: half, firstPage: firstO, onPageCount: pc(d.id) })}
-                    </section>
-                    <section className={`pair-col ${focusDoc === key ? 'focused' : ''}`} data-testid="translation-col">
-                      <span className="lang-tag">{languageName(manifest.languages, transLang)}</span>
-                      <input
-                        className="trans-title"
-                        value={it?.titles?.[transLang] ?? ''}
-                        placeholder={`${it?.title ?? ''} (title in ${languageName(manifest.languages, transLang)})`}
-                        onChange={(e) => renameTranslated(d.id, transLang, e.target.value)}
-                        aria-label="Translated title"
-                        data-testid="trans-title"
-                      />
-                      {renderEditor({ id: key, content: tdocs[key] ?? { type: 'doc', content: [{ type: 'paragraph' }] } }, { embeddedWidth: half, firstPage: firstT, onPageCount: pc(key) })}
-                    </section>
-                  </div>
-                )
-              })}
-            </div>
-          ) : multi ? (
+        {docs && item && docs.length > 0 && docs.map((d) => d.id).join(',') === viewKey ? (
+          multi ? (
             <div className="editor-scroll multi" ref={multiRef} data-testid="chapter-view">
               {docs.map((d, i) => {
                 const it = findItem(binder, d.id)
@@ -550,7 +663,6 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
           <span data-testid="doc-count" title={live ? `${live.words.toLocaleString()} words, ${live.chars.toLocaleString()} characters with spaces${multi ? ' (all items shown)' : ''}` : undefined}>
             {selWords > 0 ? `${selWords.toLocaleString()} of ` : ''}
             {live ? `${live.words.toLocaleString()} words · ${live.chars.toLocaleString()} chars` : ''}
-            {transLang ? ` · ${languageName(manifest.languages, transLang)}: ${transLive.toLocaleString()} words` : ''}
           </span>
           <span className="sb-sep" />
           <button className="sb-btn sb-shrink" onClick={() => setStatsOpen(true)} title="Words in the whole manuscript (not counting the trash). Click for statistics.">
@@ -560,11 +672,6 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
           <button className="sb-btn today" onClick={() => setStatsOpen(true)} title="Words written and cut today, in all scenes. Click for statistics." data-testid="today-count">
             Today: <span className="plus">+{today.added.toLocaleString()}</span> <span className="minus">−{today.removed.toLocaleString()}</span>{' '}
             <b>({net >= 0 ? '+' : '−'}{Math.abs(net).toLocaleString()} net)</b>
-          </button>
-          <span className="sb-sep" />
-          <button className="sb-btn" onClick={() => setStatsOpen(true)} title="Since you opened this project. Click for statistics." data-testid="session-count">
-            Session: <span className="plus">+{session.added.toLocaleString()}</span> <span className="minus">−{session.removed.toLocaleString()}</span>{' '}
-            ({session.added - session.removed >= 0 ? '+' : '−'}{Math.abs(session.added - session.removed).toLocaleString()} net)
           </button>
           {goal > 0 && (
             <>
@@ -666,10 +773,71 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
         />
       )}
       {statsOpen && (
-        <StatsDialog projectPath={path} binder={binder} counts={counts} goal={goal} session={session} onClose={() => setStatsOpen(false)} />
+        <StatsDialog projectPath={path} binder={binder} counts={counts} goal={goal} onClose={() => setStatsOpen(false)} />
       )}
       {toast && <div className="toast">{toast}</div>}
     </div>
+  )
+}
+
+interface Spot {
+  sel: string | null
+  top: number
+  doc: string | null
+  pos: number | null
+}
+
+const BINDER_DEFAULT = 260
+const clampBinder = (w: number): number => Math.round(Math.min(Math.max(Number(w) || BINDER_DEFAULT, 170), Math.max(260, window.innerWidth * 0.5)))
+
+/** The draggable edge between the binder and the page. Double-click puts it back. */
+function Splitter({ width, onChange, onDone }: { width: number; onChange: (w: number) => void; onDone: (w: number) => void }): React.JSX.Element {
+  const start = (e: React.PointerEvent<HTMLDivElement>): void => {
+    e.preventDefault()
+    const el = e.currentTarget
+    el.setPointerCapture(e.pointerId)
+    const x0 = e.clientX
+    let w = width
+    document.body.classList.add('resizing')
+    const move = (ev: PointerEvent): void => {
+      w = clampBinder(width + ev.clientX - x0)
+      onChange(w)
+    }
+    const up = (): void => {
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('pointercancel', up)
+      document.body.classList.remove('resizing')
+      onDone(w)
+    }
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', up)
+  }
+  const key = (e: React.KeyboardEvent): void => {
+    const step = e.shiftKey ? 40 : 10
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    const w = clampBinder(width + (e.key === 'ArrowRight' ? step : -step))
+    onChange(w)
+    onDone(w)
+  }
+  return (
+    <div
+      className="splitter"
+      role="separator"
+      aria-orientation="vertical"
+      aria-valuenow={width}
+      tabIndex={0}
+      title="Drag to make the binder wider or narrower (double-click: back to normal)"
+      onPointerDown={start}
+      onKeyDown={key}
+      onDoubleClick={() => {
+        onChange(BINDER_DEFAULT)
+        onDone(BINDER_DEFAULT)
+      }}
+      data-testid="binder-splitter"
+    />
   )
 }
 

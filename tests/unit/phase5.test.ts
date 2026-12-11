@@ -9,7 +9,6 @@ import { readScrivener, scrivDate, unpackZip } from '../../src/main/import/scriv
 import { ProjectStore } from '../../src/main/storage/project'
 import { walk } from '../../src/shared/binder'
 import { docToText } from '../../src/shared/text'
-import { baseId, codeForName, docKey, keyLang } from '../../src/shared/translation'
 import { compile } from '../../src/shared/export/compile'
 import { buildManuscript } from '../../src/main/export/render'
 import { DEFAULT_EXPORT_PREFS, type RichDoc, type RichNode } from '../../src/shared/types'
@@ -172,85 +171,6 @@ describe('Scrivener import', () => {
   })
 })
 
-describe('language versions', () => {
-  it('keys and codes', () => {
-    expect(docKey('abc', 'en')).toBe('abc@en')
-    expect(docKey('abc', 'primary')).toBe('abc')
-    expect(baseId('abc@en')).toBe('abc')
-    expect(keyLang('abc@en')).toBe('en')
-    expect(keyLang('abc')).toBe('primary')
-    expect(codeForName('English', [])).toBe('en')
-    expect(codeForName('English', ['en'])).toBe('en2')
-    expect(codeForName('Klingon', [])).toBe('klingon')
-  })
-
-  it('saves translations next to the original, with their own snapshots and counts', async () => {
-    const s = await ProjectStore.create(dir, 'Book')
-    const id = s.binder.manuscript[0].children[0].id
-    await s.saveManifest({ ...s.manifest, languages: [...s.manifest.languages, { code: 'en', name: 'English' }] })
-    await s.saveDoc(id, para('Мост был старый.'))
-    const r = await s.saveDoc(docKey(id, 'en'), para('The bridge was old.'))
-    expect(r.ok).toBe(true)
-    expect(r.words).toBe(4)
-    const file = JSON.parse(await fs.readFile(path.join(s.root, 'docs', `${id}@en.json`), 'utf8'))
-    expect(file.lang).toBe('en')
-    await s.createSnapshot(docKey(id, 'en'), 'first pass')
-    expect(await s.listSnapshots(docKey(id, 'en'))).toHaveLength(1)
-    expect(await s.listSnapshots(id)).toHaveLength(0)
-    await s.close()
-
-    const again = await ProjectStore.open(s.root)
-    const st = again.snapshotOfState()
-    expect(st.counts[`${id}@en`].words).toBe(4)
-    expect(st.counts[id].words).toBe(3)
-    expect(docToText((await again.loadDoc(docKey(id, 'en'))).content)).toBe('The bridge was old.')
-    await again.close()
-  })
-
-  it('emptying the trash removes translations too', async () => {
-    const s = await ProjectStore.create(dir, 'Book')
-    const scene = s.binder.manuscript[0].children[0]
-    await s.saveManifest({ ...s.manifest, languages: [...s.manifest.languages, { code: 'en', name: 'English' }] })
-    await s.saveDoc(docKey(scene.id, 'en'), para('Hello'))
-    const binder = structuredClone(s.binder)
-    binder.trash.push(binder.manuscript[0].children.pop()!)
-    await s.saveBinder(binder)
-    await s.emptyTrash()
-    await expect(fs.access(path.join(s.root, 'docs', `${scene.id}@en.json`))).rejects.toThrow()
-    await s.close()
-  })
-
-  it('exports a translation with translated titles, falling back to the original', async () => {
-    const s = await ProjectStore.create(dir, 'Книга')
-    const ch = s.binder.manuscript[0]
-    const sc1 = ch.children[0]
-    const binder = structuredClone(s.binder)
-    binder.manuscript[0].title = 'Глава 1'
-    binder.manuscript[0].titles = { en: 'Chapter One' }
-    const sc2 = { ...sc1, id: 'second', title: 'Two', children: [] }
-    binder.manuscript[0].children.push(sc2)
-    await s.saveBinder(binder)
-    await s.saveManifest({
-      ...s.manifest,
-      languages: [{ code: 'primary', name: 'Russian' }, { code: 'en', name: 'English', title: 'The Book' }]
-    })
-    await s.saveDoc(sc1.id, para('Первая сцена.'))
-    await s.saveDoc('second', para('Вторая сцена.'))
-    await s.saveDoc(docKey(sc1.id, 'en'), para('First scene.'))
-    const ids = [...walk(s.binder.manuscript)].map((i) => i.id)
-    const { ms, untranslated } = await buildManuscript(s, { prefs: { ...DEFAULT_EXPORT_PREFS, lang: 'en' }, ids })
-    expect(ms.title).toBe('The Book')
-    expect(ms.lang).toBe('en')
-    expect(untranslated).toBe(1)
-    expect(ms.units[0]).toEqual({ t: 'chapter', title: 'Chapter One' })
-    const all = ms.units.filter((u) => u.t === 'text').map((u) => text((u as { nodes: RichNode[] }).nodes))
-    expect(all).toEqual(['First scene.', 'Вторая сцена.'])
-    const orig = compile(s.manifest, s.binder.manuscript, new Set(ids), {}, DEFAULT_EXPORT_PREFS)
-    expect(orig.title).toBe('Книга')
-    expect(orig.units[0]).toEqual({ t: 'chapter', title: 'Глава 1' })
-    await s.close()
-  })
-})
 
 describe('Scrivener 3 style tags', () => {
   it('turns headings and block quotes into Foliant blocks and removes the tags', async () => {

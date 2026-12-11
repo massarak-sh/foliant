@@ -23,6 +23,10 @@ import {
 import { Icon } from './Icon'
 
 interface Props {
+  /** Open project search. */
+  onSearch?: () => void
+  /** Width in px (the user can drag the edge). */
+  width?: number
   binder: BinderFile
   counts: Record<string, { words: number }>
   selected: string | null
@@ -83,7 +87,7 @@ interface Menu {
   area: Area
 }
 
-export function Binder({ binder, counts, selected, onSelect, onChange, onEmptyTrash, onQuickRef, onExport }: Props): React.JSX.Element {
+export function Binder({ onSearch, width, binder, counts, selected, onSelect, onChange, onEmptyTrash, onQuickRef, onExport }: Props): React.JSX.Element {
   const [renaming, setRenaming] = useState<string | null>(null)
   const [menu, setMenu] = useState<Menu | null>(null)
   const [drop, setDrop] = useState<{ id: string; pos: DropPosition } | null>(null)
@@ -363,7 +367,7 @@ export function Binder({ binder, counts, selected, onSelect, onChange, onEmptyTr
   }
 
   return (
-    <nav className="binder" aria-label="Binder">
+    <nav className="binder" aria-label="Binder" style={width ? { width } : undefined}>
       <div className="binder-actions">
         <button className="btn small" onClick={() => add('chapter')} title="New chapter" data-testid="add-chapter">
           <Icon name="plus" size={13} /> Chapter
@@ -374,6 +378,12 @@ export function Binder({ binder, counts, selected, onSelect, onChange, onEmptyTr
         <button className="btn small" onClick={() => add('section')} title="New section" data-testid="add-section">
           <Icon name="plus" size={13} /> Section
         </button>
+        <span className="grow" />
+        {onSearch && (
+          <button className="icon-btn subtle" onClick={onSearch} title="Search the whole project (Ctrl+F)" aria-label="Search" data-testid="open-search">
+            <Icon name="search" />
+          </button>
+        )}
       </div>
       <div className="binder-tree">
         {areaHeader('manuscript')}

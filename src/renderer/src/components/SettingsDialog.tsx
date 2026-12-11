@@ -4,7 +4,6 @@ import { DEFAULT_SETTINGS } from '../../../shared/types'
 import { api } from '../api'
 import { BackupDialog } from './BackupDialog'
 import type { OpenedProject } from '../../../shared/types'
-import { COMMON_LANGUAGES, PRIMARY, codeForName } from '../../../shared/translation'
 
 const FONTS = ['EB Garamond', 'Times New Roman', 'Georgia', 'Cambria', 'Palatino Linotype', 'Book Antiqua', 'Garamond', 'Calibri', 'Arial', 'Courier New']
 
@@ -15,7 +14,7 @@ const PAPERS: Record<Exclude<PageSetup['paper'], 'Custom'>, [number, number]> = 
   B5: [176, 250]
 }
 
-export type SettingsTab = 'writing' | 'languages' | 'backups'
+export type SettingsTab = 'writing' | 'backups'
 
 interface Props {
   manifest: Manifest
@@ -31,16 +30,6 @@ interface Props {
 export function SettingsDialog({ manifest, path, onClose, onSave, initialTab = 'writing', onRestored }: Props): React.JSX.Element {
   const [m, setM] = useState<Manifest>(structuredClone(manifest))
   const [tab, setTab] = useState<SettingsTab>(initialTab)
-  const [newLang, setNewLang] = useState('')
-  const addLanguage = (): void => {
-    const name = newLang.trim()
-    if (!name) return
-    const code = codeForName(name, m.languages.map((l) => l.code))
-    setM({ ...m, languages: [...m.languages, { code, name: name[0].toUpperCase() + name.slice(1) }] })
-    setNewLang('')
-  }
-  const setLang = (code: string, patch: { name?: string; title?: string }): void =>
-    setM({ ...m, languages: m.languages.map((l) => (l.code === code ? { ...l, ...patch } : l)) })
   const t = m.settings.text
   const p = m.settings.page
   const setText = (patch: Partial<typeof t>): void => setM({ ...m, settings: { ...m.settings, text: { ...t, ...patch } } })
@@ -58,9 +47,6 @@ export function SettingsDialog({ manifest, path, onClose, onSave, initialTab = '
         <div className="segmented">
           <button type="button" className={tab === 'writing' ? 'on' : ''} onClick={() => setTab('writing')} data-testid="settings-tab-writing">
             Writing
-          </button>
-          <button type="button" className={tab === 'languages' ? 'on' : ''} onClick={() => setTab('languages')} data-testid="settings-tab-languages">
-            Languages
           </button>
           <button type="button" className={tab === 'backups' ? 'on' : ''} onClick={() => setTab('backups')} data-testid="settings-backups">
             Backups
@@ -83,71 +69,6 @@ export function SettingsDialog({ manifest, path, onClose, onSave, initialTab = '
         }}
       >
 
-        {tab === 'languages' && (
-          <section data-testid="languages">
-            <h4>Language versions</h4>
-            <p className="hint">
-              Add a language to write a translation of your scenes side by side with the original. Turn it on with the language
-              menu above the page. Each translation has its own snapshots, comments and word counts, and you can export it on its own.
-            </p>
-            <div className="lang-list">
-              {m.languages.map((l) => (
-                <div className="lang-row" key={l.code}>
-                  <input
-                    value={l.name}
-                    onChange={(e) => setLang(l.code, { name: e.target.value })}
-                    aria-label="Language name"
-                    title={l.code === PRIMARY ? 'What to call the original, e.g. Russian' : 'Language name'}
-                  />
-                  {l.code === PRIMARY ? (
-                    <span className="muted lang-orig">the original</span>
-                  ) : (
-                    <>
-                      <input
-                        value={l.title ?? ''}
-                        placeholder={`Book title in ${l.name || 'this language'}`}
-                        onChange={(e) => setLang(l.code, { title: e.target.value })}
-                        aria-label="Translated book title"
-                      />
-                      <button
-                        type="button"
-                        className="btn subtle small"
-                        title="Remove this language from the list. The translated text stays in the project folder and comes back if you add the language again."
-                        onClick={() => setM({ ...m, languages: m.languages.filter((x) => x.code !== l.code) })}
-                      >
-                        Remove
-                      </button>
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
-            <div className="row">
-              <input
-                list="lang-list"
-                value={newLang}
-                placeholder="Add a language, e.g. English"
-                onChange={(e) => setNewLang(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    addLanguage()
-                  }
-                }}
-                className="grow"
-                data-testid="new-language"
-              />
-              <datalist id="lang-list">
-                {COMMON_LANGUAGES.filter((c) => !m.languages.some((l) => l.name.toLowerCase() === c.name.toLowerCase())).map((c) => (
-                  <option key={c.code} value={c.name} />
-                ))}
-              </datalist>
-              <button type="button" className="btn" onClick={addLanguage} disabled={!newLang.trim()} data-testid="add-language">
-                Add
-              </button>
-            </div>
-          </section>
-        )}
 
         <div style={tab === 'writing' ? undefined : { display: 'none' }}>
         <section>

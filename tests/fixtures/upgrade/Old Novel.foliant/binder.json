@@ -1,0 +1,50 @@
+{
+ "formatVersion": 1,
+ "manuscript": [
+  {
+   "id": "ch1",
+   "kind": "chapter",
+   "title": "Chapter One",
+   "children": [
+    {
+     "id": "sc1",
+     "kind": "scene",
+     "title": "The ball",
+     "children": [],
+     "created": "2026-11-28T19:00:00.000Z",
+     "modified": "2026-11-28T19:00:00.000Z"
+    },
+    {
+     "id": "sc2",
+     "kind": "scene",
+     "title": "After the ball",
+     "children": [],
+     "created": "2026-11-28T19:00:00.000Z",
+     "modified": "2026-11-28T19:00:00.000Z"
+    }
+   ],
+   "created": "2026-11-28T19:00:00.000Z",
+   "modified": "2026-11-28T19:00:00.000Z"
+  }
+ ],
+ "research": [
+  {
+   "id": "rs1",
+   "kind": "note",
+   "title": "Character list",
+   "children": [],
+   "created": "2026-11-28T19:00:00.000Z",
+   "modified": "2026-11-28T19:00:00.000Z"
+  }
+ ],
+ "trash": [
+  {
+   "id": "tr1",
+   "kind": "scene",
+   "title": "Cut scene",
+   "children": [],
+   "created": "2026-11-28T19:00:00.000Z",
+   "modified": "2026-11-28T19:00:00.000Z"
+  }
+ ]
+}

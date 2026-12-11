@@ -1,0 +1,31 @@
+{
+ "formatVersion": 1,
+ "id": "sc1",
+ "lang": "primary",
+ "content": {
+  "type": "doc",
+  "content": [
+   {
+    "type": "paragraph",
+    "content": [
+     {
+      "type": "text",
+      "text": "Anna came down the stairs."
+     }
+    ]
+   },
+   {
+    "type": "paragraph",
+    "content": [
+     {
+      "type": "text",
+      "text": "The music stopped."
+     }
+    ]
+   }
+  ]
+ },
+ "words": 8,
+ "chars": 0,
+ "modified": "2026-11-28T19:00:00.000Z"
+}

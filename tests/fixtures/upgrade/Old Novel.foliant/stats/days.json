@@ -1,0 +1,15 @@
+{
+ "formatVersion": 1,
+ "days": {
+  "2026-11-27": {
+   "added": 120,
+   "removed": 10,
+   "total": 110
+  },
+  "2026-11-28": {
+   "added": 5,
+   "removed": 0,
+   "total": 115
+  }
+ }
+}

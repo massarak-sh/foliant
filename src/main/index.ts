@@ -8,6 +8,7 @@ import { BackupManager } from './backup/manager'
 import { GoogleDrive } from './backup/drive'
 import { EXT, runExport } from './export/render'
 import { makePdfPrinter, registerPrintIpc } from './export/pdf'
+import type { SearchOptions } from '../shared/search'
 import type { BackupSettings, BinderFile, CommentsFile, ExportRequest, Manifest, RecentProject, RichDoc } from '../shared/types'
 
 // Test hook: lets automated tests use a throwaway profile folder.
@@ -107,6 +108,23 @@ function store(p: string): ProjectStore {
 
 const recentFile = (): string => path.join(app.getPath('userData'), 'recent.json')
 const windowFile = (): string => path.join(app.getPath('userData'), 'window.json')
+/** Which projects were open (in tab order) and which tab was in front, so the next start reopens them. */
+const sessionFile = (): string => path.join(app.getPath('userData'), 'open-projects.json')
+
+interface OpenTabs {
+  open: string[]
+  active: string | null
+}
+
+async function getOpenTabs(): Promise<OpenTabs> {
+  try {
+    const s = await readJson<Partial<OpenTabs>>(sessionFile())
+    const open = Array.isArray(s.open) ? s.open.filter((p): p is string => typeof p === 'string') : []
+    return { open, active: typeof s.active === 'string' ? s.active : null }
+  } catch {
+    return { open: [], active: null }
+  }
+}
 
 async function getRecent(): Promise<RecentProject[]> {
   try {
@@ -291,7 +309,10 @@ function handle<A extends unknown[], R>(channel: string, fn: (...args: A) => Pro
 async function openStore(p: string) {
   const existing = stores.get(p)
   if (existing) return existing.snapshotOfState()
-  const s = await ProjectStore.open(p)
+  // If this Foliant has to upgrade an older project, its safety copy goes to the backup folder
+  // (in a "Before updates" folder that automatic clean-up never touches).
+  const backupDir = await backups.folder().catch(() => null)
+  const s = await ProjectStore.open(p, { safetyDirs: backupDir ? [path.join(backupDir, 'Before updates')] : [] })
   stores.set(p, s)
   await touchRecent(p, s.manifest.title)
   return s.snapshotOfState()
@@ -304,6 +325,10 @@ function registerIpc(): void {
     platform: process.platform
   }))
   handle('app:recent', () => getRecent())
+  handle('app:openTabs', () => getOpenTabs())
+  handle('app:saveOpenTabs', (t: OpenTabs) =>
+    writeJsonVerified(sessionFile(), { open: t.open.filter((p) => typeof p === 'string').slice(0, 30), active: t.active ?? null }).catch(() => undefined)
+  )
   handle('app:forgetRecent', (p: string) => forgetRecent(p))
   handle('app:showInFolder', (p: string) => shell.openPath(p))
 
@@ -393,6 +418,7 @@ function registerIpc(): void {
   handle('project:saveManifest', (p: string, m: Manifest) => store(p).saveManifest(m))
   handle('project:emptyTrash', (p: string) => store(p).emptyTrash())
   handle('project:flush', (p: string) => store(p).flush())
+  handle('project:search', (p: string, q: string, o: SearchOptions) => store(p).search(String(q ?? ''), o ?? {}))
 
   handle('doc:load', (p: string, id: string) => store(p).loadDoc(id))
   handle('doc:save', (p: string, id: string, content: RichDoc, t?: number) => store(p).saveDoc(id, content, t))

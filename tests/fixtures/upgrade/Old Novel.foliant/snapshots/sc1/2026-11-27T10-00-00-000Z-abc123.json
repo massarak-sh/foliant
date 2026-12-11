@@ -1,0 +1,23 @@
+{
+ "formatVersion": 1,
+ "id": "2026-11-27T10-00-00-000Z-abc123",
+ "docId": "sc1",
+ "name": "First draft",
+ "created": "2026-11-27T10:00:00.000Z",
+ "words": 3,
+ "reason": "manual",
+ "content": {
+  "type": "doc",
+  "content": [
+   {
+    "type": "paragraph",
+    "content": [
+     {
+      "type": "text",
+      "text": "Anna came down."
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -6,6 +6,8 @@ import { countChars, countWords, dayKey, docToText, emptyDoc, wordDelta } from '
 import { allItems, makeItem, walk } from '../../shared/binder'
 import { baseId, isDocKey, keyLang, PRIMARY } from '../../shared/translation'
 import type { ImportPlan } from '../import/scrivener'
+import { searchTexts, type SearchHit, type SearchOptions } from '../../shared/search'
+import { assertNotNewer, migrateProject, type UpgradeInfo } from './migrate'
 import {
   DEFAULT_SETTINGS,
   FORMAT_VERSION,
@@ -79,6 +81,8 @@ export class ProjectStore {
   sessions: SessionRecord[] = []
   private currentSession: SessionRecord | null = null
   recovered: string[] = []
+  /** Set when opening upgraded the project's format. */
+  upgraded: UpgradeInfo | null = null
   /** Writing a brand-new project: skip the journal and file backups. */
   private bulk = false
 
@@ -177,13 +181,21 @@ export class ProjectStore {
     return ProjectStore.open(made.root)
   }
 
-  static async open(root: string): Promise<ProjectStore> {
+  /**
+   * Opens a project. If it was written by an older Foliant, it is upgraded first, after a verified
+   * safety copy has been saved (see migrate.ts); `safetyDirs` says where to put that copy.
+   */
+  static async open(root: string, opts: { safetyDirs?: string[] } = {}): Promise<ProjectStore> {
     if (!(await exists(path.join(root, 'foliant.json')))) {
       throw new Error('This folder is not a Foliant project (foliant.json is missing).')
     }
+    // A project from a newer Foliant is left completely untouched.
+    await assertNotNewer(root)
     const store = new ProjectStore(root)
     // Replay edits that were journaled but may not have reached their file (crash, power loss).
     store.recovered = await store.replayJournal()
+    // Then bring an older project up to date (safety copy first; never deletes anything).
+    store.upgraded = await migrateProject(root, { safetyDirs: opts.safetyDirs })
     store.manifest = await store.readWithFallback<Manifest>('foliant.json')
     if (store.manifest.formatVersion > FORMAT_VERSION) {
       throw new Error('This project was saved by a newer version of Foliant. Please update Foliant.')
@@ -301,7 +313,8 @@ export class ProjectStore {
       counts: { ...this.counts },
       stats: this.stats,
       sessions: this.sessions,
-      recovered: this.recovered
+      recovered: this.recovered,
+      ...(this.upgraded ? { upgraded: { from: this.upgraded.from, to: this.upgraded.to, safetyCopy: this.upgraded.safetyCopy } } : {})
     }
   }
 
@@ -623,6 +636,22 @@ export class ProjectStore {
     Object.assign(this.currentSession, { end: now, added, removed })
     const file: SessionsFile = { formatVersion: FORMAT_VERSION, sessions: this.sessions }
     await this.commitJson(SESSIONS, file)
+  }
+
+  // ---------- search ----------
+
+  /** Finds text in every scene (manuscript first, then the trash), from what is saved. */
+  async search(query: string, opts: SearchOptions = {}): Promise<SearchHit[]> {
+    await this.flush()
+    const items = [
+      ...[...walk(this.binder.manuscript)].map((it) => ({ it, area: 'manuscript' as const })),
+      ...[...walk(this.binder.trash)].map((it) => ({ it, area: 'trash' as const }))
+    ]
+    return searchTexts(
+      items.map(({ it, area }) => ({ id: it.id, title: it.title, area, text: this.texts.get(it.id) ?? '' })),
+      query,
+      opts
+    )
   }
 
   // ---------- comments & notes ----------
