@@ -10,8 +10,7 @@ import { Editor, type EditorHandle, type SaveStatus } from './Editor'
 import { Toolbar } from './Toolbar'
 import { SnapshotsPanel, formatWhen } from './Snapshots'
 import { SettingsDialog, type SettingsTab } from './SettingsDialog'
-import { baseId, docKey, keyLang, languageName, PRIMARY, translations } from '../../../shared/translation'
-import { updateItem } from '../../../shared/binder'
+import { baseId } from '../../../shared/translation'
 import { ExportDialog } from './ExportDialog'
 import { Icon } from './Icon'
 import { flushAll } from '../flush'
@@ -54,7 +53,6 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
   const [manifest, setManifest] = useState<Manifest>(project.manifest)
   const [counts, setCounts] = useState(project.counts)
   const [today, setToday] = useState<DayStats>(project.stats.days[dayKey()] ?? { added: 0, removed: 0, total: 0 })
-  const [session, setSession] = useState({ added: 0, removed: 0 })
   const [selected, setSelected] = useState<string | null>(() => {
     const last = pref<string | null>(`foliant:last:${path}`, null)
     if (last && findItem(project.binder, last)) return last
@@ -93,10 +91,6 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
   const [settingsOpen, setSettingsOpen] = useState<false | SettingsTab>(false)
   const [imported, setImported] = useState(project.imported ?? null)
   const [upgraded, setUpgraded] = useState(project.upgraded ?? null)
-  /** The translation shown side by side with the original (a language code), or none. */
-  const [transLangRaw, setTransLangRaw] = useState<string | null>(() => pref<string | null>(`foliant:trans:${path}`, null))
-  const transLang = transLangRaw && transLangRaw !== PRIMARY && manifest.languages.some((l) => l.code === transLangRaw) ? transLangRaw : null
-  const [tdocs, setTdocs] = useState<Record<string, RichDoc> | null>(null)
   /** Export dialog: false = closed, null = whole manuscript, id = start with that binder item. */
   const [exportOpen, setExportOpen] = useState<false | null | string>(false)
   const [statsOpen, setStatsOpen] = useState(false)
@@ -168,50 +162,26 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
     const seq = ++loadSeq.current
     setLoadError(null)
     const cur = focusRef.current
-    if (!cur || !ids.includes(baseId(cur)) || (keyLang(cur) !== PRIMARY && keyLang(cur) !== transLang)) setFocusDoc(ids[0] ?? null)
-    const keys = transLang ? ids.map((id) => docKey(id, transLang)) : []
-    Promise.all([...ids, ...keys].map((id) => api().loadDoc(path, id)))
+    if (!cur || !ids.includes(baseId(cur))) setFocusDoc(ids[0] ?? null)
+    Promise.all(ids.map((id) => api().loadDoc(path, id)))
       .then((all) => {
         if (seq !== loadSeq.current) return
-        const list = all.slice(0, ids.length)
-        const tlist = all.slice(ids.length)
-        setDocs(list.map((d) => ({ id: d.id, content: d.content })))
-        setTdocs(transLang ? Object.fromEntries(tlist.map((d) => [d.id, d.content])) : null)
+        setDocs(all.map((d) => ({ id: d.id, content: d.content })))
         setLiveMap(Object.fromEntries(all.map((d) => [d.id, { words: d.words, chars: d.chars }])))
         const newest = all.map((d) => d.modified).filter(Boolean).sort().pop()
         setStatus({ state: 'saved', at: newest ?? '' })
       })
       .catch((e) => seq === loadSeq.current && setLoadError(cleanError(e)))
     // Which comments are resolved, so they stay unhighlighted in every scene of the view.
-    if (ids.length > 1 || keys.length) {
-      void Promise.all([...ids, ...keys].map((id) => api().loadComments(path, id).catch(() => null))).then((files) => {
+    if (ids.length > 1) {
+      void Promise.all(ids.map((id) => api().loadComments(path, id).catch(() => null))).then((files) => {
         if (seq !== loadSeq.current) return
         const out: Record<string, string[]> = {}
         for (const f of files) if (f) out[f.docId] = f.comments.filter((c) => c.resolved || c.deleted).map((c) => c.id)
         setHiddenByDoc(out)
       })
     }
-  }, [path, selected, viewKey, transLang])
-
-  const chooseTranslation = async (code: string): Promise<void> => {
-    if (code === '__add') {
-      setSettingsOpen('languages')
-      return
-    }
-    await flushAll()
-    await comments.flush()
-    setPageCounts({})
-    setActiveComment(null)
-    const next = code || null
-    setTransLangRaw(next)
-    setPref(`foliant:trans:${path}`, next)
-  }
-
-  const renameTranslated = (id: string, lang: string, title: string): void => {
-    const it = findItem(binder, id)
-    if (!it) return
-    changeBinder(updateItem(binder, id, { titles: { ...it.titles, [lang]: title } }))
-  }
+  }, [path, selected, viewKey])
 
   const select = useCallback(async (id: string) => {
     if (id === selected) return
@@ -237,7 +207,6 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
 
   const onSaved = useCallback((r: SaveResult, docId: string) => {
     setToday(r.today)
-    setSession(r.session)
     setCounts((c) => ({ ...c, [docId]: { words: r.words, chars: r.chars } }))
   }, [])
 
@@ -341,12 +310,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
 
   const item = selected ? findItem(binder, selected) : undefined
   const focusItem = focusDoc ? findItem(binder, baseId(focusDoc)) : undefined
-  const focusLang = focusDoc ? keyLang(focusDoc) : PRIMARY
-  const focusTitle = focusItem ? (focusLang !== PRIMARY ? `${focusItem.title} · ${languageName(manifest.languages, focusLang)}` : focusItem.title) : ''
-  const langs = translations(manifest.languages)
-  const transLive = transLang
-    ? viewIds.reduce((n, id) => n + ((liveMap[docKey(id, transLang)] ?? counts[docKey(id, transLang)])?.words ?? 0), 0)
-    : 0
+  const focusTitle = focusItem?.title ?? ''
   const live = viewIds.length
     ? viewIds.reduce((acc, id) => {
         const c = liveMap[id] ?? counts[id]
@@ -474,24 +438,12 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
             {multi && <span className="muted"> · {viewIds.length} {viewIds.length === 1 ? 'item' : 'items'}, one after another</span>}
           </span>
           <span className="grow" />
-          <label className={`lang-pick ${transLang ? 'on' : ''}`} title="Write a translation side by side with the original">
-            <Icon name="translate" />
-            <select className="tool-select" value={transLang ?? ''} onChange={(e) => void chooseTranslation(e.target.value)} data-testid="lang-select">
-              <option value="">{langs.length ? 'No translation' : 'Translation'}</option>
-              {langs.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.name} side by side
-                </option>
-              ))}
-              <option value="__add">Add a language…</option>
-            </select>
-          </label>
           {!sideOpen && (
             <button className="tool" onClick={() => showSide(sideTab)} title="Show the sidebar (comments, notes, snapshots)" data-testid="open-sidebar">
               <Icon name="sidebar" />
             </button>
           )}
-          <button className="tool" onClick={() => setStatsOpen(true)} title="Statistics: word counts over time, sessions, chapters" data-testid="open-stats">
+          <button className="tool" onClick={() => setStatsOpen(true)} title="Statistics: word counts over time and by chapter" data-testid="open-stats">
             <Icon name="chart" />
           </button>
           <button className="tool" onClick={() => setExportOpen(null)} title="Export to Word, PDF, EPUB or FB2" data-testid="open-export">
@@ -505,43 +457,8 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
           </button>
         </div>
         {loadError && <div className="banner error">Couldn't open this item: {loadError}</div>}
-        {docs && item && docs.length > 0 && docs.map((d) => d.id).join(',') === viewKey && (!transLang || tdocs) ? (
-          transLang && tdocs ? (
-            <div className="editor-scroll multi" ref={multiRef} data-testid="side-by-side">
-              {docs.map((d, i) => {
-                const it = findItem(binder, d.id)
-                const key = docKey(d.id, transLang)
-                const half = Math.max(240, (scrollW - 18) / 2)
-                const before = docs.slice(0, i)
-                const firstO = 1 + before.reduce((n, x) => n + (pageCounts[x.id] ?? 1), 0)
-                const firstT = 1 + before.reduce((n, x) => n + (pageCounts[docKey(x.id, transLang)] ?? 1), 0)
-                const pc = (k: string) => (n: number) => setPageCounts((c) => (c[k] === n ? c : { ...c, [k]: n }))
-                return (
-                  <div key={d.id} className="pair-row">
-                    <section className={`pair-col ${focusDoc === d.id ? 'focused' : ''}`}>
-                      <span className="lang-tag">{languageName(manifest.languages, PRIMARY)}</span>
-                      <button className="part-title" onClick={() => void select(d.id)} title={multi ? 'Open only this item' : undefined}>
-                        {it?.title ?? ''}
-                      </button>
-                      {renderEditor(d, { embeddedWidth: half, firstPage: firstO, onPageCount: pc(d.id) })}
-                    </section>
-                    <section className={`pair-col ${focusDoc === key ? 'focused' : ''}`} data-testid="translation-col">
-                      <span className="lang-tag">{languageName(manifest.languages, transLang)}</span>
-                      <input
-                        className="trans-title"
-                        value={it?.titles?.[transLang] ?? ''}
-                        placeholder={`${it?.title ?? ''} (title in ${languageName(manifest.languages, transLang)})`}
-                        onChange={(e) => renameTranslated(d.id, transLang, e.target.value)}
-                        aria-label="Translated title"
-                        data-testid="trans-title"
-                      />
-                      {renderEditor({ id: key, content: tdocs[key] ?? { type: 'doc', content: [{ type: 'paragraph' }] } }, { embeddedWidth: half, firstPage: firstT, onPageCount: pc(key) })}
-                    </section>
-                  </div>
-                )
-              })}
-            </div>
-          ) : multi ? (
+        {docs && item && docs.length > 0 && docs.map((d) => d.id).join(',') === viewKey ? (
+          multi ? (
             <div className="editor-scroll multi" ref={multiRef} data-testid="chapter-view">
               {docs.map((d, i) => {
                 const it = findItem(binder, d.id)
@@ -566,7 +483,6 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
           <span data-testid="doc-count" title={live ? `${live.words.toLocaleString()} words, ${live.chars.toLocaleString()} characters with spaces${multi ? ' (all items shown)' : ''}` : undefined}>
             {selWords > 0 ? `${selWords.toLocaleString()} of ` : ''}
             {live ? `${live.words.toLocaleString()} words · ${live.chars.toLocaleString()} chars` : ''}
-            {transLang ? ` · ${languageName(manifest.languages, transLang)}: ${transLive.toLocaleString()} words` : ''}
           </span>
           <span className="sb-sep" />
           <button className="sb-btn sb-shrink" onClick={() => setStatsOpen(true)} title="Words in the whole manuscript (not counting the trash). Click for statistics.">
@@ -576,11 +492,6 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
           <button className="sb-btn today" onClick={() => setStatsOpen(true)} title="Words written and cut today, in all scenes. Click for statistics." data-testid="today-count">
             Today: <span className="plus">+{today.added.toLocaleString()}</span> <span className="minus">−{today.removed.toLocaleString()}</span>{' '}
             <b>({net >= 0 ? '+' : '−'}{Math.abs(net).toLocaleString()} net)</b>
-          </button>
-          <span className="sb-sep" />
-          <button className="sb-btn" onClick={() => setStatsOpen(true)} title="Since you opened this project. Click for statistics." data-testid="session-count">
-            Session: <span className="plus">+{session.added.toLocaleString()}</span> <span className="minus">−{session.removed.toLocaleString()}</span>{' '}
-            ({session.added - session.removed >= 0 ? '+' : '−'}{Math.abs(session.added - session.removed).toLocaleString()} net)
           </button>
           {goal > 0 && (
             <>
@@ -682,7 +593,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
         />
       )}
       {statsOpen && (
-        <StatsDialog projectPath={path} binder={binder} counts={counts} goal={goal} session={session} onClose={() => setStatsOpen(false)} />
+        <StatsDialog projectPath={path} binder={binder} counts={counts} goal={goal} onClose={() => setStatsOpen(false)} />
       )}
       {toast && <div className="toast">{toast}</div>}
     </div>

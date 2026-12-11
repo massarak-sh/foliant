@@ -64,7 +64,7 @@ export interface BinderItem {
   includeInExport?: boolean
   /** Free label/status, e.g. "Draft", "Revised" (later phases). */
   status?: string
-  /** The item's title in each translation, by language code (phase 5). */
+  /** Left over from the removed language versions; kept so nothing in older projects is dropped. */
   titles?: Record<string, string>
   created: string
   modified: string
@@ -125,7 +125,7 @@ export interface Manifest {
   created: string
   modified: string
   settings: ProjectSettings
-  /** The original ('primary') first, then the translations (language versions). */
+  /** Left over from the removed language versions (always has the 'primary' entry); kept untouched. */
   languages: LanguageInfo[]
   /** Export choices remembered from the last export (phase 4). */
   export?: ExportPrefs
@@ -399,7 +399,7 @@ export interface ExportPrefs {
   author: string
   /** Name, address, e-mail… printed at the top left of a Standard Manuscript Format title page. */
   contact: string
-  /** Which language version to export: 'primary' (the original) or a translation's code. */
+  /** No longer used (language versions were removed); older projects may still have it. */
   lang?: string
 }
 
@@ -426,4 +426,4 @@ export interface ExportRequest {
   filePath?: string
 }
 
-export type ExportResult = { ok: true; path: string; words: number; /** Items exported in the original because they have no translation yet. */ untranslated?: number } | { ok: false; canceled?: boolean; error?: string }
+export type ExportResult = { ok: true; path: string; words: number } | { ok: false; canceled?: boolean; error?: string }

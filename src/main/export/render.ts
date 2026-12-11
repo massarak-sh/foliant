@@ -4,8 +4,6 @@ import path from 'node:path'
 import type { ExportRequest, ExportResult, RichDoc } from '../../shared/types'
 import { DEFAULT_EXPORT_PREFS } from '../../shared/types'
 import { walk } from '../../shared/binder'
-import { docKey } from '../../shared/translation'
-import { docToText } from '../../shared/text'
 import { compile, exportFileName, resolveLook, type Manuscript, type ResolvedLook } from '../../shared/export/compile'
 import { printHtml } from '../../shared/export/html'
 import { toEpub } from '../../shared/export/epub'
@@ -24,41 +22,29 @@ export const EXT: Record<string, { ext: string; name: string }> = {
 export async function buildManuscript(
   store: ProjectStore,
   req: ExportRequest
-): Promise<{ ms: Manuscript; look: ResolvedLook; untranslated: number }> {
+): Promise<{ ms: Manuscript; look: ResolvedLook }> {
   const prefs = { ...DEFAULT_EXPORT_PREFS, ...req.prefs }
-  const lang = prefs.lang && prefs.lang !== 'primary' && store.manifest.languages.some((l) => l.code === prefs.lang) ? prefs.lang : null
-  if (!lang) prefs.lang = 'primary'
   const selected = new Set(req.ids)
   const docs: Record<string, RichDoc> = {}
-  let untranslated = 0
   for (const it of walk(store.binder.manuscript)) {
     if (!selected.has(it.id)) continue
     try {
-      const original = (await store.loadDoc(it.id)).content
-      if (lang) {
-        // A scene that is not translated yet is exported in the original, so nothing goes missing.
-        const t = await store.loadDoc(docKey(it.id, lang))
-        if (t.words > 0) docs[it.id] = t.content
-        else {
-          docs[it.id] = original
-          if (docToText(original).trim()) untranslated++
-        }
-      } else docs[it.id] = original
+      docs[it.id] = (await store.loadDoc(it.id)).content
     } catch {
       /* an item without a text file exports as empty */
     }
   }
   const ms = compile(store.manifest, store.binder.manuscript, selected, docs, prefs)
-  return { ms, look: resolveLook(store.manifest, prefs, ms.author), untranslated }
+  return { ms, look: resolveLook(store.manifest, prefs, ms.author) }
 }
 
 export async function renderExport(
   store: ProjectStore,
   req: ExportRequest,
   pdf: PdfPrinter
-): Promise<{ data: Uint8Array; words: number; untranslated: number }> {
+): Promise<{ data: Uint8Array; words: number }> {
   const prefs = { ...DEFAULT_EXPORT_PREFS, ...req.prefs }
-  const { ms, look, untranslated } = await buildManuscript(store, req)
+  const { ms, look } = await buildManuscript(store, req)
   const meta = { id: store.manifest.id, date: new Date(), titlePage: prefs.titlePage }
   let data: Uint8Array
   switch (prefs.format) {
@@ -77,7 +63,7 @@ export async function renderExport(
     default:
       throw new Error(`Unknown format: ${String(prefs.format)}`)
   }
-  return { data, words: ms.words, untranslated }
+  return { data, words: ms.words }
 }
 
 /** Writes next to the target first and renames, so a failed export never leaves half a file. */
@@ -109,17 +95,15 @@ export async function runExport(
   if (!info) return { ok: false, error: 'Unknown format' }
   let file = req.filePath ?? null
   if (!file) {
-    const lang = prefs.lang && prefs.lang !== 'primary' ? store.manifest.languages.find((l) => l.code === prefs.lang) : undefined
-    const base = lang ? `${lang.title?.trim() || store.manifest.title} (${lang.name})` : store.manifest.title
-    file = await askPath(path.join(req.defaultDir || '', exportFileName(base, info.ext)), prefs.format)
+    file = await askPath(path.join(req.defaultDir || '', exportFileName(store.manifest.title, info.ext)), prefs.format)
     if (!file) return { ok: false, canceled: true }
   }
   if (!file.toLowerCase().endsWith('.' + info.ext)) file += '.' + info.ext
   try {
     await store.flush()
-    const { data, words, untranslated } = await renderExport(store, req, pdf)
+    const { data, words } = await renderExport(store, req, pdf)
     await writeExport(file, data)
-    return { ok: true, path: file, words, ...(untranslated ? { untranslated } : {}) }
+    return { ok: true, path: file, words }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
