@@ -18,7 +18,9 @@ import type {
   SnapshotFile,
   SnapshotMeta,
   ExportRequest,
-  ExportResult
+  ExportResult,
+  AppPrefs,
+  WritingToolsState
 } from '../shared/types'
 
 import type { SearchHit, SearchOptions } from '../shared/search'
@@ -73,7 +75,20 @@ const api = {
   printReady: (job: string) => ipcRenderer.send('print:ready', job),
 
   listSnapshots: (p: string, id: string) => call<SnapshotMeta[]>('snap:list', p, id),
-  createSnapshot: (p: string, id: string, name: string) => call<SnapshotMeta>('snap:create', p, id, name),
+  /** With `content`, that text is kept instead of the saved one (used just before a paste replaces a whole scene). */
+  createSnapshot: (p: string, id: string, name: string, reason?: 'auto-before-paste', content?: RichDoc) =>
+    call<SnapshotMeta>('snap:create', p, id, name, reason, content),
+
+  /** Grammarly / ProWritingAid support and Foliant's own spelling check (app-wide). */
+  writingToolsState: () => call<WritingToolsState>('tools:state'),
+  saveAppPrefs: (p: Partial<AppPrefs>) => call<WritingToolsState>('tools:save', p),
+  onWritingTools: (fn: (s: WritingToolsState) => void) => {
+    const listener = (_e: unknown, s: WritingToolsState): void => fn(s)
+    ipcRenderer.on('tools:state', listener)
+    return () => {
+      ipcRenderer.removeListener('tools:state', listener)
+    }
+  },
   getSnapshot: (p: string, id: string, snapId: string) => call<SnapshotFile>('snap:get', p, id, snapId),
   renameSnapshot: (p: string, id: string, snapId: string, name: string) =>
     call<void>('snap:rename', p, id, snapId, name),

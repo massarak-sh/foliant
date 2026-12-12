@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor as TipTap } from '@tiptap/react'
 import type { BinderFile, DayStats, Manifest, OpenedProject, RichDoc, SaveResult } from '../../../shared/types'
-import { findItem, manuscriptOrder, manuscriptWords, walk } from '../../../shared/binder'
+import { findItem, updateItem, manuscriptOrder, manuscriptWords, walk } from '../../../shared/binder'
 import { dayKey } from '../../../shared/text'
 import { api } from '../api'
 import { cleanError } from '../App'
@@ -53,6 +53,8 @@ const setPref = (key: string, v: unknown): void => {
 export function ProjectView({ project, visible, onTitle, onOpenProject }: Props): React.JSX.Element {
   const path = project.path
   const [binder, setBinder] = useState<BinderFile>(project.binder)
+  const binderRef = useRef(binder)
+  binderRef.current = binder
   const [manifest, setManifest] = useState<Manifest>(project.manifest)
   const [counts, setCounts] = useState(project.counts)
   const [today, setToday] = useState<DayStats>(project.stats.days[dayKey()] ?? { added: 0, removed: 0, total: 0 })
@@ -214,6 +216,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
 
   const changeBinder = useCallback(
     (b: BinderFile, newSelection?: string) => {
+      binderRef.current = b
       setBinder(b)
       void api()
         .saveBinder(path, b)
@@ -512,6 +515,11 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
       }
       activeComment={d.id === focusDoc ? activeComment : null}
       highlight={highlight && current?.id === d.id ? { ...highlight, current: current.n } : highlight}
+      label={findItem(binder, d.id)?.title}
+      onAutoSnapshot={() => {
+        setSnapVersion((v) => v + 1)
+        showToast('The scene as it was before the paste is kept in Snapshots')
+      }}
       {...extra}
     />
   )
@@ -728,6 +736,13 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
               itemId={selected}
               itemTitle={item?.title ?? ''}
               scope={notesScope}
+              synopsis={item?.synopsis}
+              status={item?.status}
+              onItemInfo={(id, patch) => {
+                const cur = findItem(binderRef.current, id)
+                if (!cur || ((cur.synopsis ?? '') === (patch.synopsis ?? '') && (cur.status ?? '') === (patch.status ?? ''))) return
+                changeBinder(updateItem(binderRef.current, id, patch))
+              }}
               onScope={(s) => {
                 setNotesScope(s)
                 setPref('foliant:notesScope', s)

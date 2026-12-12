@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Manifest, PageSetup } from '../../../shared/types'
-import { DEFAULT_SETTINGS } from '../../../shared/types'
+import { DEFAULT_SETTINGS, MANUSCRIPT_FORMAT } from '../../../shared/types'
+import { WritingToolsSettings } from './WritingToolsSettings'
 import { api } from '../api'
 import { BackupDialog } from './BackupDialog'
 import type { OpenedProject } from '../../../shared/types'
@@ -14,7 +15,7 @@ const PAPERS: Record<Exclude<PageSetup['paper'], 'Custom'>, [number, number]> = 
   B5: [176, 250]
 }
 
-export type SettingsTab = 'writing' | 'backups'
+export type SettingsTab = 'writing' | 'tools' | 'backups'
 
 interface Props {
   manifest: Manifest
@@ -48,6 +49,9 @@ export function SettingsDialog({ manifest, path, onClose, onSave, initialTab = '
           <button type="button" className={tab === 'writing' ? 'on' : ''} onClick={() => setTab('writing')} data-testid="settings-tab-writing">
             Writing
           </button>
+          <button type="button" className={tab === 'tools' ? 'on' : ''} onClick={() => setTab('tools')} data-testid="settings-tools">
+            Grammar &amp; spelling
+          </button>
           <button type="button" className={tab === 'backups' ? 'on' : ''} onClick={() => setTab('backups')} data-testid="settings-backups">
             Backups
           </button>
@@ -59,9 +63,10 @@ export function SettingsDialog({ manifest, path, onClose, onSave, initialTab = '
           <BackupDialog embedded projectPath={path} projectTitle={m.title} onClose={onClose} onRestored={onRestored} />
         </>
       )}
+      {tab === 'tools' && <WritingToolsSettings />}
       <form
         id="settings-form"
-        style={tab !== 'backups' ? undefined : { display: 'none' }}
+        style={tab === 'writing' ? undefined : { display: 'none' }}
         onSubmit={async (e) => {
           e.preventDefault()
           await onSave(m)
@@ -117,9 +122,20 @@ export function SettingsDialog({ manifest, path, onClose, onSave, initialTab = '
             <p style={{ textIndent: 0, marginBottom: `${t.paragraphSpacingPt}pt` }}>The rain had stopped by the time she reached the bridge, but the river still ran high and loud.</p>
             <p style={{ textIndent: `${t.firstLineIndentEm}em` }}>She did not look back. There was nothing behind her worth the turning.</p>
           </div>
-          <button type="button" className="btn small" onClick={() => setM({ ...m, settings: { ...m.settings, text: { ...DEFAULT_SETTINGS.text } } })}>
-            Reset to EB Garamond 12 · 1.1
-          </button>
+          <div className="row-gap">
+            <button type="button" className="btn small" onClick={() => setM({ ...m, settings: { ...m.settings, text: { ...DEFAULT_SETTINGS.text }, page: { ...p, marginTopMm: 25, marginBottomMm: 25, marginLeftMm: 25, marginRightMm: 25 } } })}>
+              Reset to EB Garamond 12 · 1.1
+            </button>
+            <button
+              type="button"
+              className="btn small"
+              title="Times New Roman 12, double-spaced, half-inch indents, 1-inch margins: write on pages that look like the manuscript you'll send"
+              onClick={() => setM({ ...m, settings: { ...m.settings, text: { ...MANUSCRIPT_FORMAT }, page: { ...p, marginTopMm: 25.4, marginBottomMm: 25.4, marginLeftMm: 25.4, marginRightMm: 25.4 } } })}
+              data-testid="use-smf"
+            >
+              Write in standard manuscript format
+            </button>
+          </div>
         </section>
 
         <section>
@@ -191,13 +207,13 @@ export function SettingsDialog({ manifest, path, onClose, onSave, initialTab = '
             Show project folder
           </button>
           <div className="row">
-            {tab !== 'backups' && (
+            {tab === 'writing' && (
               <button type="button" className="btn" onClick={onClose}>
                 Cancel
               </button>
             )}
             <button type="submit" form="settings-form" className="btn primary" data-testid="save-settings">
-              {tab !== 'backups' ? 'Save' : 'Done'}
+              {tab === 'writing' ? 'Save' : 'Done'}
             </button>
           </div>
         </div>

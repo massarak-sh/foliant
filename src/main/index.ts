@@ -8,8 +8,9 @@ import { BackupManager } from './backup/manager'
 import { GoogleDrive } from './backup/drive'
 import { EXT, runExport } from './export/render'
 import { makePdfPrinter, registerPrintIpc } from './export/pdf'
+import { WritingTools } from './writingTools'
 import type { SearchOptions } from '../shared/search'
-import type { BackupSettings, BinderFile, CommentsFile, ExportRequest, Manifest, RecentProject, RichDoc } from '../shared/types'
+import type { AppPrefs, BackupSettings, BinderFile, CommentsFile, ExportRequest, Manifest, RecentProject, RichDoc } from '../shared/types'
 
 // Test hook: lets automated tests use a throwaway profile folder.
 if (process.env.FOLIANT_USER_DATA) app.setPath('userData', process.env.FOLIANT_USER_DATA)
@@ -18,6 +19,10 @@ const stores = new Map<string, ProjectStore>()
 let win: BrowserWindow | null = null
 let quitting = false
 let backups: BackupManager
+const writingTools = new WritingTools(
+  () => [...new Set(BrowserWindow.getAllWindows().map((w) => w.webContents.session))],
+  (st) => win?.webContents.send('tools:state', st)
+)
 
 // ---------- backups & Google Drive ----------
 
@@ -512,7 +517,16 @@ function registerIpc(): void {
   })
 
   handle('snap:list', (p: string, id: string) => store(p).listSnapshots(id))
-  handle('snap:create', (p: string, id: string, name: string) => store(p).createSnapshot(id, name))
+  handle('snap:create', (p: string, id: string, name: string, reason?: string, content?: RichDoc) =>
+    store(p).createSnapshot(
+      id,
+      name,
+      reason === 'auto-before-paste' ? reason : 'manual',
+      content && typeof content === 'object' && content.type === 'doc' ? content : undefined
+    )
+  )
+  handle('tools:state', () => writingTools.state())
+  handle('tools:save', (p: Partial<AppPrefs>) => writingTools.savePrefs(p ?? {}))
   handle('snap:get', (p: string, id: string, snapId: string) => store(p).getSnapshot(id, snapId))
   handle('snap:rename', (p: string, id: string, snapId: string, name: string) =>
     store(p).renameSnapshot(id, snapId, name)
@@ -537,6 +551,7 @@ if (!app.requestSingleInstanceLock()) {
     setupBackups()
     registerIpc()
     await createWindow()
+    await writingTools.start().catch(() => undefined)
     // Back up open projects shortly after start and send anything left over to Drive.
     setTimeout(() => void backups.tick([...stores.values()]).catch(() => undefined), 20_000)
   })

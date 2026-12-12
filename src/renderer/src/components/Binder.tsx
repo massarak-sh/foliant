@@ -256,7 +256,9 @@ export function Binder({ onSearch, width, binder, counts, selected, onSelect, on
               }}
             />
           ) : (
-            <span className="title">{it.title}</span>
+            <span className="title" title={[it.title, it.status ? `Status: ${it.status}` : '', it.synopsis ?? ''].filter(Boolean).join('\n')}>
+              {it.title}
+            </span>
           )}
           {total > 0 && <span className="count">{total.toLocaleString()}</span>}
         </div>
