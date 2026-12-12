@@ -381,7 +381,7 @@ export interface BackupStatus {
 
 // ---------- export (phase 4) ----------
 
-export type ExportFormat = 'docx' | 'pdf' | 'epub' | 'fb2'
+export type ExportFormat = 'docx' | 'pdf' | 'epub' | 'fb2' | 'txt'
 
 export interface ExportPrefs {
   format: ExportFormat

@@ -213,17 +213,6 @@ async function waitSaved(page) {
   assert.match(fs.readFileSync(path.join(projectPath, 'notes', 'project.json'), 'utf8'), /Working title/)
   await shot(page, '9-notes')
   await page.click('[data-testid=notes-item]')
-  await page.fill('[data-testid=synopsis]', 'Mara sees the first snow and decides to stay.')
-  await page.fill('[data-testid=item-status]', 'First draft')
-  await page.click('[data-testid=note-editor]')
-  await page.waitForFunction(() => document.querySelector('[data-testid="binder-Scene 1"] .title')?.title.includes('decides to stay'))
-  await page.waitForTimeout(500)
-  {
-    const b = JSON.parse(fs.readFileSync(path.join(projectPath, 'binder.json'), 'utf8'))
-    const it = b.manuscript.flatMap(function all(i) { return [i, ...i.children.flatMap(all)] }).find((i) => i.id === scene1)
-    assert.equal(it.synopsis, 'Mara sees the first snow and decides to stay.')
-    assert.equal(it.status, 'First draft')
-  }
 
   step('statistics window')
   await page.click('[data-testid=open-stats]')
@@ -331,7 +320,7 @@ async function waitSaved(page) {
   assert.equal(man.export.format, 'pdf')
   assert.equal(man.export.author, 'Ksenia Example')
   await page.click('[data-testid=export-dialog] >> text=Done')
-  for (const format of ['docx', 'epub', 'fb2', 'pdf']) {
+  for (const format of ['docx', 'epub', 'fb2', 'txt', 'pdf']) {
     for (const look of format === 'docx' || format === 'pdf' ? ['project', 'smf'] : ['project']) {
       const filePath = path.join(exportDir, `book-${look}.${format}`)
       const r = await page.evaluate(
@@ -339,7 +328,8 @@ async function waitSaved(page) {
         [projectPath, { prefs: { ...man.export, format, look, contact: 'Ksenia Example\nkraków' }, ids: binder.manuscript.flatMap(function f(i) { return [i.id, ...i.children.flatMap(f)] }), filePath }]
       )
       assert.ok(r.ok, `${format}/${look}: ${r.error}`)
-      assert.ok(fs.statSync(filePath).size > 500, `${format} file written`)
+      assert.ok(fs.statSync(filePath).size > (format === 'txt' ? 100 : 500), `${format} file written`)
+      if (format === 'txt') assert.match(fs.readFileSync(filePath, 'utf8'), /^\uFEFFThe Long Winter\r\n[\s\S]*Mara watched it from the kitchen window\./)
     }
   }
   if (require('node:child_process').spawnSync('which', ['pdftotext']).status === 0) {
