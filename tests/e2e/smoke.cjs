@@ -20,7 +20,7 @@ async function launch() {
   const app = await electron.launch({
     executablePath: electronBin,
     args: [root, '--no-sandbox'],
-    env: { ...process.env, FOLIANT_USER_DATA: userData, FOLIANT_BACKUP_DIR: backupDir, HOME: fakeHome, ELECTRON_RENDERER_URL: '' }
+    env: { ...process.env, FOLIANT_USER_DATA: userData, FOLIANT_BACKUP_DIR: backupDir, HOME: fakeHome, ELECTRON_RENDERER_URL: '', FOLIANT_FAKE_PROCESSES: 'explorer,GrammarlyForWindows' }
   })
   const page = await app.firstWindow()
   page.on('pageerror', (e) => console.error('PAGE ERROR', e))
@@ -320,7 +320,7 @@ async function waitSaved(page) {
   assert.equal(man.export.format, 'pdf')
   assert.equal(man.export.author, 'Ksenia Example')
   await page.click('[data-testid=export-dialog] >> text=Done')
-  for (const format of ['docx', 'epub', 'fb2', 'pdf']) {
+  for (const format of ['docx', 'epub', 'fb2', 'txt', 'pdf']) {
     for (const look of format === 'docx' || format === 'pdf' ? ['project', 'smf'] : ['project']) {
       const filePath = path.join(exportDir, `book-${look}.${format}`)
       const r = await page.evaluate(
@@ -328,7 +328,8 @@ async function waitSaved(page) {
         [projectPath, { prefs: { ...man.export, format, look, contact: 'Ksenia Example\nkraków' }, ids: binder.manuscript.flatMap(function f(i) { return [i.id, ...i.children.flatMap(f)] }), filePath }]
       )
       assert.ok(r.ok, `${format}/${look}: ${r.error}`)
-      assert.ok(fs.statSync(filePath).size > 500, `${format} file written`)
+      assert.ok(fs.statSync(filePath).size > (format === 'txt' ? 100 : 500), `${format} file written`)
+      if (format === 'txt') assert.match(fs.readFileSync(filePath, 'utf8'), /^\uFEFFThe Long Winter\r\n[\s\S]*Mara watched it from the kitchen window\./)
     }
   }
   if (require('node:child_process').spawnSync('which', ['pdftotext']).status === 0) {
@@ -391,6 +392,36 @@ async function waitSaved(page) {
   await page.mouse.up()
   const bw = await page.evaluate(() => document.querySelector('.project-host:not([style*="none"]) .binder').getBoundingClientRect().width)
   assert.ok(bw > 380 && bw < 440, `binder is wider now (${bw}px)`)
+
+  step('Grammarly / ProWritingAid: detected, accessibility on; pasting over a whole scene keeps a snapshot')
+  assert.ok(await app.evaluate(({ app }) => app.isAccessibilitySupportEnabled()), 'accessibility switched on for Grammarly')
+  await page.click('[data-testid=open-settings] >> visible=true')
+  await page.click('[data-testid=settings-tools]')
+  await page.waitForSelector('[data-testid=grammar-status] >> text=Found running: Grammarly')
+  assert.ok(await page.isChecked('[data-testid=grammar-auto]'))
+  await page.click('[data-testid=spellcheck-toggle]')
+  await page.waitForFunction(() => !document.querySelector('[data-testid=spellcheck-toggle]').checked)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(userData, 'app-settings.json'), 'utf8')).spellcheck, false)
+  await page.click('[data-testid=spellcheck-toggle]')
+  await shot(page, '17-grammar-tools')
+  await page.click('[data-testid=save-settings]')
+  await page.click('[data-testid="binder-The Letter"] >> visible=true')
+  await page.click('[data-testid=tab-snapshots] >> visible=true')
+  const snapsBefore = await page.locator('.project-host:not([style*="none"]) .snap').count()
+  await page.click('.project-host:not([style*="none"]) [data-testid=editor]')
+  await page.keyboard.press('Control+a')
+  await page.evaluate(() => {
+    const dt = new DataTransfer()
+    dt.setData('text/plain', 'Corrected by Grammarly.')
+    dt.setData('text/html', '<p>Corrected by <em>Grammarly</em>.</p>')
+    document.querySelector('.project-host:not([style*="none"]) [data-testid=editor]').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+  })
+  await page.waitForFunction((n) => document.querySelectorAll('.project-host:not([style*="none"]) .snap').length === n + 1, snapsBefore)
+  await page.waitForSelector('.project-host:not([style*="none"]) .snap >> text=Before pasting over the whole scene')
+  assert.match(await page.textContent('.project-host:not([style*="none"]) [data-testid=editor]'), /^Corrected by Grammarly\.$/)
+  await page.keyboard.press('Control+z')
+  await page.waitForFunction(() => document.querySelector('.project-host:not([style*="none"]) [data-testid=editor]').textContent.includes('Tuesday'))
+  await waitSaved(page)
 
   step('open a project made by an older Foliant: it is upgraded after a safety copy')
   const oldCopy = path.join(projectsDir, 'Old Novel.foliant')

@@ -381,7 +381,7 @@ export interface BackupStatus {
 
 // ---------- export (phase 4) ----------
 
-export type ExportFormat = 'docx' | 'pdf' | 'epub' | 'fb2'
+export type ExportFormat = 'docx' | 'pdf' | 'epub' | 'fb2' | 'txt'
 
 export interface ExportPrefs {
   format: ExportFormat
@@ -427,3 +427,32 @@ export interface ExportRequest {
 }
 
 export type ExportResult = { ok: true; path: string; words: number } | { ok: false; canceled?: boolean; error?: string }
+
+/** App-wide preferences (userData/app-settings.json), the same for every project. */
+export interface AppPrefs {
+  /**
+   * Help Grammarly / ProWritingAid see the text (Windows accessibility interface).
+   * auto = while one of them is running; on = always; off = Foliant never switches it on itself.
+   */
+  grammarTools: 'auto' | 'on' | 'off'
+  /** Foliant's own red spelling underlines. */
+  spellcheck: boolean
+}
+
+export const DEFAULT_APP_PREFS: AppPrefs = { grammarTools: 'auto', spellcheck: true }
+
+export function normalizeAppPrefs(p: Partial<AppPrefs> | null | undefined): AppPrefs {
+  const g = p?.grammarTools
+  return {
+    grammarTools: g === 'on' || g === 'off' || g === 'auto' ? g : DEFAULT_APP_PREFS.grammarTools,
+    spellcheck: typeof p?.spellcheck === 'boolean' ? p.spellcheck : DEFAULT_APP_PREFS.spellcheck
+  }
+}
+
+export interface WritingToolsState {
+  prefs: AppPrefs
+  /** Grammar tools found running on this computer, e.g. ["Grammarly"]. */
+  detected: string[]
+  /** Whether the accessibility interface is on right now. */
+  accessibility: boolean
+}

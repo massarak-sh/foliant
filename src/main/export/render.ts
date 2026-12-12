@@ -8,6 +8,7 @@ import { compile, exportFileName, resolveLook, type Manuscript, type ResolvedLoo
 import { printHtml } from '../../shared/export/html'
 import { toEpub } from '../../shared/export/epub'
 import { toFb2 } from '../../shared/export/fb2'
+import { toTxt } from '../../shared/export/txt'
 import type { ProjectStore } from '../storage/project'
 import { toDocx } from './docx'
 
@@ -15,7 +16,8 @@ export const EXT: Record<string, { ext: string; name: string }> = {
   docx: { ext: 'docx', name: 'Word document' },
   pdf: { ext: 'pdf', name: 'PDF' },
   epub: { ext: 'epub', name: 'EPUB e-book' },
-  fb2: { ext: 'fb2', name: 'FictionBook e-book' }
+  fb2: { ext: 'fb2', name: 'FictionBook e-book' },
+  txt: { ext: 'txt', name: 'Plain text' }
 }
 
 /** Builds the manuscript from what is saved on disk (the caller flushes unsaved edits first). */
@@ -59,6 +61,9 @@ export async function renderExport(
       break
     case 'fb2':
       data = new TextEncoder().encode(toFb2(ms, look, meta))
+      break
+    case 'txt':
+      data = new TextEncoder().encode(toTxt(ms, look, { titlePage: prefs.titlePage }))
       break
     default:
       throw new Error(`Unknown format: ${String(prefs.format)}`)

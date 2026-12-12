@@ -22,6 +22,8 @@ const paths: Record<string, string> = {
   alignJustify: 'M4 6h16M4 10h16M4 14h16M4 18h16',
   quote: 'M7 7h4v4c0 3-2 5-4 6M15 7h4v4c0 3-2 5-4 6',
   sceneBreak: 'M6 12h.01M12 12h.01M18 12h.01',
+  listBullet: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  listNumber: 'M10 6h10M10 12h10M10 18h10M4 4.5h1.5V9M4 9h3M4 14.5a1.5 1.5 0 0 1 3 .5c0 1-3 2-3 3.5h3',
   clear: 'M5 5l14 14M9 4h10M14 4l-4 16',
   highlight: 'M9 11l6-6 4 4-6 6zM9 11l-4 4v4h4l4-4M4 21h16',
   restore: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',

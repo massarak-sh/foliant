@@ -9,6 +9,7 @@ import { compile, groupChapters, resolveLook, roundedWords, exportFileName } fro
 import { printHtml } from '../../src/shared/export/html'
 import { toFb2 } from '../../src/shared/export/fb2'
 import { toEpub } from '../../src/shared/export/epub'
+import { toTxt } from '../../src/shared/export/txt'
 import { renderExport, runExport } from '../../src/main/export/render'
 import { DEFAULT_EXPORT_PREFS, type ExportPrefs, type RichDoc } from '../../src/shared/types'
 
@@ -128,6 +129,21 @@ describe('format writers', () => {
     expect(xml).toContain('Second &lt;line&gt;.')
     // balanced sections
     expect((xml.match(/<section>/g) ?? []).length).toBe((xml.match(/<\/section>/g) ?? []).length)
+  })
+
+  it('plain text: one paragraph per line, titles and separators set apart, BOM and CRLF', async () => {
+    const { s, ids } = await book()
+    const docs: Record<string, RichDoc> = {}
+    for (const id of all(ids)) docs[id] = (await s.loadDoc(id)).content
+    const ms = compile(s.manifest, s.binder.manuscript, new Set(all(ids)), docs, P())
+    const txt = toTxt(ms, resolveLook(s.manifest, P(), ms.author), { titlePage: true })
+    expect(txt.startsWith('\uFEFFThe Long Winter\r\n')).toBe(true)
+    expect(txt.endsWith('\r\n')).toBe(true)
+    expect(txt).not.toMatch(/(^|[^\r])\n/) // only Windows line endings
+    const plain = txt.slice(1).replace(/\r\n/g, '\n')
+    expect(plain).toContain('PART ONE\n\n\nChapter 1\n\n')
+    expect(plain).toContain('Second <line>.') // no escaping, no markup
+    expect(plain).not.toMatch(/\n{4,}/)
   })
 
   it('EPUB has the mimetype first and stored, a nav, and one file per chapter', async () => {

@@ -2,7 +2,7 @@
 
 A calm, reliable writing app for fiction. One window, projects in tabs, a binder you can reshape freely, and saving you never have to think about.
 
-> Status: **phase 3**: writing, binder, crash-safe saving, snapshots, real pages, automatic backups and Google Drive, word-count statistics over time, comments and notes. Export and Scrivener import come in the next phases.
+> Status: **all planned features are in**: writing, binder, crash-safe saving, snapshots, real pages, automatic backups and Google Drive, word-count statistics over time, comments and notes, export (Word, PDF, EPUB, FB2), Scrivener import, search, and Grammarly / ProWritingAid support.
 
 ---
 
@@ -57,9 +57,9 @@ You only need this if you want to run the newest unreleased code.
   - **Right-click** an item to rename it, **turn it into** a part, chapter, section, scene or folder (any time, in any direction), indent or outdent it, or move it to the trash.
   - Keyboard: **F2** renames, **Tab / Shift+Tab** indent and outdent, **Delete** moves to trash, arrow keys move around.
   - Any item can contain text *and* other items, so a chapter can have its own opening text and scenes inside it.
-- **Writing**: formatting toolbar on top: bold, italic, underline, strikethrough, highlight, alignment, headings, block quote, and a scene break (`* * *`). Typing `--` gives an em dash (—).
+- **Writing**: formatting toolbar on top: bold, italic, underline, strikethrough, highlight, alignment, headings, block quote, bulleted and numbered lists, and a scene break (`* * *`). Typing `--` gives an em dash (—).
 - **Real pages**: you write on actual sheets of the paper size you chose (A4 by default) with its margins. When a page is full, the text continues on the next sheet, splitting paragraphs line by line like a printed book, and every page has its number. Zoom is in the toolbar; *Fit width* scales the page to your window.
-- **Default text style**: EB Garamond 12 pt, line spacing 1.1. Change it in **⚙ Project settings**. The setting belongs to the project, and export uses it too.
+- **Default text style**: EB Garamond 12 pt, line spacing 1.1. Change it in **⚙ Project settings**. The setting belongs to the project, and export uses it too. **Write in standard manuscript format** there switches the pages to Times New Roman 12, double-spaced, half-inch indents and 1-inch margins; **Reset to EB Garamond 12 · 1.1** goes back.
 - **Right sidebar**: switch between **Comments**, **Notes** and **Snapshots** at its top; the small panel icon hides or shows it.
 - **Snapshots**: **Ctrl+5** or **Take snapshot now** in the Snapshots panel saves a copy of the current scene. In the **Snapshots** panel you can **Compare** a snapshot with the current text (added words in green, removed in red, or side by side), **Restore** it, rename it or delete it. Restoring always takes a snapshot of the current text first, so nothing is ever lost.
 - **Quick reference**: right-click any scene → **Open as quick reference**. It opens read-only in a small separate window that stays above Foliant; move it wherever you like, open several, and switch scenes in its list.
@@ -71,6 +71,14 @@ You only need this if you want to run the newest unreleased code.
 - **Notes**: the **Notes** panel has one notes page for each binder item (*This item*) and one for the whole book (*Whole project*), for characters, research, to-dos, anything. It saves by itself. If you don't use it, it stays out of the way.
 - **Save** (next to ⚙ above the page) or **Ctrl+S** isn't needed, but it works whenever you want reassurance: it writes everything (text, comments, notes) to disk and confirms.
 
+## Grammarly and ProWritingAid
+
+Use the **desktop** apps: *Grammarly for Windows* or *ProWritingAid Desktop Everywhere*. They check the text right on Foliant's pages, the way they do in Word, and you accept suggestions there.
+
+- They read other programs through Windows' accessibility interface. Foliant switches it on by itself whenever Grammarly or ProWritingAid is running (it looks once a minute). If your tool doesn't seem to notice Foliant, open **⚙ Project settings → Grammar & spelling** and choose **Always**.
+- The same tab can turn off Foliant's own red spelling underlines, so you don't get two sets of underlines.
+- Copying a whole scene into Grammarly's or ProWritingAid's own editor and pasting the corrected text back works too: italics come back as italics. Whenever you paste over a whole scene, Foliant first keeps the old text as a **snapshot** (*Before pasting over the whole scene*), so you can compare the two or go back.
+
 ## Export
 
 Click the **export icon** (the box with an arrow, above the page next to the chart), or right-click a binder item → **Export…** to start with just that item.
@@ -80,6 +88,7 @@ Click the **export icon** (the box with an arrow, above the page next to the cha
   - **Word (.docx)**: real Word styles (*Body Text*, *First Paragraph*, *Scene Separator*, *Heading 1* for parts, *Heading 2* for chapters), so you can restyle the whole book in Word in one place, and chapters show up in Word's navigation pane. Word shows EB Garamond only if the font is installed on that computer (free from Google Fonts); otherwise Word substitutes another font.
   - **PDF**: printed by the same engine that draws your pages, with the same font, size, spacing, paper and margins, so the lines and pages come out as you see them in Foliant. EB Garamond is embedded in the file. Page numbers at the bottom, as on screen.
   - **EPUB** and **FB2**: e-books. Each chapter becomes a chapter in the e-reader's table of contents, parts contain their chapters. E-readers flow the text to their screen and let the reader change the font.
+  - **Text (.txt)**: plain text that opens anywhere (Notepad, phones, any e-reader). One paragraph per line, a blank line around chapter titles and scene separators. Plain text can't hold italics or bold, so they become ordinary text.
 - **Look** (Word and PDF): *As in Foliant* uses the project's text style and page setup. *Standard manuscript format* is what agents and publishers ask for: Times New Roman (or Courier New) 12 pt, double-spaced, 1-inch margins, every paragraph indented, "Surname / TITLE / page" in the top right corner, chapters starting a third of the way down a new page, `#` between scenes, and a title page with your contact details on the left and the word count ("about 85,000 words") on the right. The title page isn't counted, so the story starts on page 1.
 - **Include**: title page, part titles, chapter titles, scene titles, and what goes between scenes (`* * *` by default; with scene titles on, the title replaces it).
 - How the binder becomes a book: a **part** gets a page of its own; a **chapter** (or folder) starts a new page with its title; **sections and scenes** follow one another inside their chapter. Comments and highlights are left out; italics, bold, underline, strikethrough, alignment, block quotes and lists are kept.

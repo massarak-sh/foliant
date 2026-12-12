@@ -512,6 +512,11 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
       }
       activeComment={d.id === focusDoc ? activeComment : null}
       highlight={highlight && current?.id === d.id ? { ...highlight, current: current.n } : highlight}
+      label={findItem(binder, d.id)?.title}
+      onAutoSnapshot={() => {
+        setSnapVersion((v) => v + 1)
+        showToast('The scene as it was before the paste is kept in Snapshots')
+      }}
       {...extra}
     />
   )

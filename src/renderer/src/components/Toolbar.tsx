@@ -75,6 +75,8 @@ export function Toolbar({ editor, zoom, onZoom, onComment }: Props): React.JSX.E
       {btn('Align right', 'Align right', align('right'), () => c().setTextAlign('right').run(), <Icon name="alignRight" />)}
       {btn('Justify', 'Justify', align('justify'), () => c().setTextAlign('justify').run(), <Icon name="alignJustify" />)}
       <span className="sep" />
+      {btn('Bulleted list', 'Bulleted list', is('bulletList'), () => c().toggleBulletList().run(), <Icon name="listBullet" />)}
+      {btn('Numbered list', 'Numbered list', is('orderedList'), () => c().toggleOrderedList().run(), <Icon name="listNumber" />)}
       {btn('Scene break', 'Insert scene break (* * *)', false, () => c().setHorizontalRule().run(), <Icon name="sceneBreak" />)}
       {btn('Clear formatting', 'Clear formatting', false, () => c().unsetAllMarks().setParagraph().unsetTextAlign().run(), <Icon name="clear" />)}
       <span className="sep" />
@@ -86,7 +88,7 @@ export function Toolbar({ editor, zoom, onZoom, onComment }: Props): React.JSX.E
         disabled={!editor || editor.state.selection.empty}
         data-testid="add-comment"
       >
-        <Icon name="comment" /> Comment
+        <Icon name="comment" /> <span className="tool-label">Comment</span>
       </button>
       <span className="grow" />
       <select className="tool-select" title="Zoom" value={zoom} onChange={(e) => onZoom(Number(e.target.value))}>

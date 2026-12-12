@@ -23,7 +23,8 @@ const FORMATS: { id: ExportFormat; title: string; ext: string; hint: string }[] 
   { id: 'docx', title: 'Word', ext: '.docx', hint: 'For editors, agents and Word' },
   { id: 'pdf', title: 'PDF', ext: '.pdf', hint: 'Exactly your pages, ready to print' },
   { id: 'epub', title: 'EPUB', ext: '.epub', hint: 'E-readers, Apple Books, Kindle' },
-  { id: 'fb2', title: 'FB2', ext: '.fb2', hint: 'PocketBook, FBReader, LitRes' }
+  { id: 'fb2', title: 'FB2', ext: '.fb2', hint: 'PocketBook, FBReader, LitRes' },
+  { id: 'txt', title: 'Text', ext: '.txt', hint: 'Plain text, opens anywhere' }
 ]
 
 const pref = (k: string): string => {
@@ -52,7 +53,8 @@ export function ExportDialog({ path, manifest, binder, counts, startWith, flush,
 
   const ids = scope === 'all' ? everything : [...walk(binder.manuscript)].map((i) => i.id).filter((id) => chosen.has(id))
   const words = ids.reduce((n, id) => n + (counts[id]?.words ?? 0), 0)
-  const ebook = prefs.format === 'epub' || prefs.format === 'fb2'
+  const plain = prefs.format === 'txt'
+  const ebook = prefs.format === 'epub' || prefs.format === 'fb2' || plain
   const smf = prefs.look === 'smf' && !ebook
   const t = manifest.settings.text
   const pg = manifest.settings.page
@@ -166,7 +168,9 @@ export function ExportDialog({ path, manifest, binder, counts, startWith, flush,
 
         <section>
           <h4>Look</h4>
-          {ebook ? (
+          {plain ? (
+            <p className="hint">Plain text has no fonts or formatting: italics and bold become ordinary text. One paragraph per line, with a blank line around chapter titles and scene separators.</p>
+          ) : ebook ? (
             <p className="hint">E-books flow to fit the reader's screen, and readers can change the font. Your font, indents and scene separators are kept as the starting look.</p>
           ) : (
             <>
