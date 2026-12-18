@@ -49,6 +49,7 @@ export const MIGRATIONS: Migration[] = [
           formatVersion: 2,
           manuscript: Array.isArray(b.manuscript) ? b.manuscript : [],
           research: [],
+          scraps: Array.isArray(b.scraps) ? b.scraps : [],
           trash: [...(Array.isArray(b.research) ? b.research : []), ...(Array.isArray(b.trash) ? b.trash : [])]
         }
         // Keep any field a later version might have added.

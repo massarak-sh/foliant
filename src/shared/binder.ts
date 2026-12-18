@@ -1,8 +1,11 @@
 import type { BinderFile, BinderItem, ItemKind } from './types'
 
-/** Binder areas. Items can move freely between manuscript and research; trash holds deleted items. */
-export type Area = 'manuscript' | 'research' | 'trash'
-export const AREAS: Area[] = ['manuscript', 'research', 'trash']
+/**
+ * Binder areas. Items move freely between the manuscript and the scraps (kept at hand, but not
+ * counted or exported); the trash holds deleted items. Research is unused and kept for old files.
+ */
+export type Area = 'manuscript' | 'scraps' | 'research' | 'trash'
+export const AREAS: Area[] = ['manuscript', 'scraps', 'research', 'trash']
 
 export function newId(): string {
   const rnd =
@@ -35,11 +38,11 @@ export function* walk(items: BinderItem[]): Generator<BinderItem> {
 }
 
 export function allItems(binder: BinderFile): BinderItem[] {
-  return AREAS.flatMap((a) => [...walk(binder[a])])
+  return AREAS.flatMap((a) => [...walk(binder[a] ?? [])])
 }
 
 export function findItem(binder: BinderFile, id: string): BinderItem | undefined {
-  for (const a of AREAS) for (const it of walk(binder[a])) if (it.id === id) return it
+  for (const a of AREAS) for (const it of walk(binder[a] ?? [])) if (it.id === id) return it
   return undefined
 }
 
@@ -53,7 +56,7 @@ export function locate(binder: BinderFile, id: string): Location | undefined {
     return undefined
   }
   for (const a of AREAS) {
-    const r = search(binder[a], a, null)
+    const r = search(binder[a] ?? [], a, null)
     if (r) return r
   }
   return undefined
@@ -143,7 +146,7 @@ export function moveToManuscriptEnd(binder: BinderFile, id: string): BinderFile 
 export function moveToArea(binder: BinderFile, id: string, area: Area): BinderFile {
   const b = clone(binder)
   const item = detach(b, id)
-  b[area].push(item)
+  ;(b[area] ??= []).push(item)
   return b
 }
 
@@ -212,7 +215,7 @@ export function addItem(
       return b
     }
   }
-  b[opts.area ?? 'manuscript'].push(item)
+  ;(b[opts.area ?? 'manuscript'] ??= []).push(item)
   return b
 }
 

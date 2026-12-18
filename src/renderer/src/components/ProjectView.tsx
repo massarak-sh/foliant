@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor as TipTap } from '@tiptap/react'
 import type { BinderFile, DayStats, Manifest, OpenedProject, RichDoc, SaveResult } from '../../../shared/types'
-import { findItem, manuscriptOrder, manuscriptWords, walk } from '../../../shared/binder'
+import { findItem, locate, manuscriptOrder, manuscriptWords, walk } from '../../../shared/binder'
 import { dayKey } from '../../../shared/text'
 import { api } from '../api'
 import { cleanError } from '../App'
@@ -622,6 +622,11 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
             {item?.title ?? ''}
             {multi && <span className="muted"> · {viewIds.length} {viewIds.length === 1 ? 'item' : 'items'}, one after another</span>}
           </span>
+          {selected && locate(binder, selected)?.area === 'scraps' && (
+            <span className="scrap-tag" title="This is in Scraps: it isn't counted in the manuscript and is never exported." data-testid="scrap-tag">
+              Scraps · not counted
+            </span>
+          )}
           <span className="grow" />
           {!sideOpen && (
             <button className="tool" onClick={() => showSide(sideTab)} title="Show the sidebar (comments, notes, snapshots)" data-testid="open-sidebar">
@@ -670,11 +675,11 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
             {live ? `${live.words.toLocaleString()} words · ${live.chars.toLocaleString()} chars` : ''}
           </span>
           <span className="sb-sep" />
-          <button className="sb-btn sb-shrink" onClick={() => setStatsOpen(true)} title="Words in the whole manuscript (not counting the trash). Click for statistics.">
+          <button className="sb-btn sb-shrink" onClick={() => setStatsOpen(true)} title="Words in the whole manuscript (not counting the scraps or the trash). Click for statistics.">
             Manuscript: {total.toLocaleString()} words
           </button>
           <span className="sb-sep" />
-          <button className="sb-btn today" onClick={() => setStatsOpen(true)} title="Words written and cut today, in all scenes. Click for statistics." data-testid="today-count">
+          <button className="sb-btn today" onClick={() => setStatsOpen(true)} title="Words written and cut today in the manuscript (scraps are not counted). Click for statistics." data-testid="today-count">
             Today: <span className="plus">+{today.added.toLocaleString()}</span> <span className="minus">−{today.removed.toLocaleString()}</span>{' '}
             <b>({net >= 0 ? '+' : '−'}{Math.abs(net).toLocaleString()} net)</b>
           </button>

@@ -39,7 +39,7 @@ interface Props {
 }
 
 const RANK: Record<ItemKind, number> = { part: 0, chapter: 1, folder: 1, section: 2, scene: 3, note: 3 }
-const AREA_LABEL: Record<Area, string> = { manuscript: 'Manuscript', research: 'Research', trash: 'Trash' }
+const AREA_LABEL: Record<Area, string> = { manuscript: 'Manuscript', scraps: 'Scraps', research: 'Research', trash: 'Trash' }
 
 function defaultTitle(kind: ItemKind, binder: BinderFile): string {
   const label = ITEM_KINDS.find((k) => k.kind === kind)!.label
@@ -92,6 +92,7 @@ export function Binder({ onSearch, width, binder, counts, selected, onSelect, on
   const [menu, setMenu] = useState<Menu | null>(null)
   const [drop, setDrop] = useState<{ id: string; pos: DropPosition } | null>(null)
   const [trashOpen, setTrashOpen] = useState(false)
+  const [scrapsOpen, setScrapsOpen] = useState(true)
   const [endDrop, setEndDrop] = useState(false)
   const dragId = useRef<string | null>(null)
 
@@ -110,6 +111,14 @@ export function Binder({ onSearch, width, binder, counts, selected, onSelect, on
       window.removeEventListener('blur', close)
     }
   }, [menu])
+
+  /** A new item at the end of the scraps. */
+  const addScrap = (kind: ItemKind): void => {
+    const n = makeItem(kind, kind === 'folder' ? 'New folder' : 'Scrap')
+    onChange(addItem(binder, n, { area: 'scraps' }), n.id)
+    setScrapsOpen(true)
+    setRenaming(n.id)
+  }
 
   const add = (kind: ItemKind, from: string | null = selected): void => {
     const r = smartAdd(binder, kind, from)
@@ -152,6 +161,7 @@ export function Binder({ onSearch, width, binder, counts, selected, onSelect, on
       }
     }
     rec(binder.manuscript)
+    if (scrapsOpen) rec(binder.scraps)
     if (trashOpen) rec(binder.trash)
     return out
   }
@@ -265,9 +275,11 @@ export function Binder({ onSearch, width, binder, counts, selected, onSelect, on
     )
   }
 
-  const areaHeader = (area: Area, extra?: React.ReactNode): React.JSX.Element => (
+  const areaHeader = (area: Area, extra?: React.ReactNode, title?: string): React.JSX.Element => (
     <div
       className="area-header"
+      title={title}
+      data-testid={`area-${area}`}
       onDragOver={(e) => {
         if (dragId.current) e.preventDefault()
       }}
@@ -314,6 +326,14 @@ export function Binder({ onSearch, width, binder, counts, selected, onSelect, on
         </>
       )
     }
+    if (!it && menu.area === 'scraps') {
+      return (
+        <>
+          {item('New scrap', () => addScrap('scene'), 'new-scrap')}
+          {item('New folder in Scraps', () => addScrap('folder'))}
+        </>
+      )
+    }
     if (!it) {
       return (
         <>
@@ -323,11 +343,15 @@ export function Binder({ onSearch, width, binder, counts, selected, onSelect, on
       )
     }
     const loc = locate(binder, it.id)!
+    const inScraps = loc.area === 'scraps'
     return (
       <>
         {item('Rename', () => setRenaming(it.id))}
         {item('Open as quick reference', () => onQuickRef(it.id))}
-        {item('Export…', () => onExport(it.id), 'export-item')}
+        {!inScraps && item('Export…', () => onExport(it.id), 'export-item')}
+        {inScraps
+          ? item('Move back to the manuscript', () => onChange(moveToManuscriptEnd(binder, it.id)), 'unscrap-item')
+          : item('Move to Scraps', () => onChange(moveToArea(binder, it.id, 'scraps')), 'scrap-item')}
         <div className="menu-sep" />
         {item('New scene here', () => add('scene', it.id))}
         {item('New section here', () => add('section', it.id))}
@@ -406,6 +430,34 @@ export function Binder({ onSearch, width, binder, counts, selected, onSelect, on
             if (id) onChange(moveToManuscriptEnd(binder, id))
           }}
         />
+        <div className="scraps-block" data-testid="scraps">
+          {areaHeader(
+            'scraps',
+            <>
+              <button className="icon-btn subtle inline" onClick={() => addScrap('scene')} title="New scrap" aria-label="New scrap" data-testid="add-scrap">
+                <Icon name="plus" size={12} />
+              </button>
+              <button className="icon-btn subtle inline" onClick={() => setScrapsOpen(!scrapsOpen)} title={scrapsOpen ? 'Hide scraps' : 'Show scraps'}>
+                <span className="muted small">{!scrapsOpen && binder.scraps.length ? `${binder.scraps.length} · ` : ''}{scrapsOpen ? 'hide' : 'show'}</span>
+              </button>
+            </>,
+            'Cut passages and spare scenes, kept at hand. Not counted in the manuscript and never exported. Drag items here or back.'
+          )}
+          {scrapsOpen && binder.scraps.length > 0 && <ul role="tree">{binder.scraps.map((it) => row(it, 0, 'scraps'))}</ul>}
+          {scrapsOpen && binder.scraps.length === 0 && <p
+              className="scraps-empty muted small"
+              onDragOver={(e) => {
+                if (dragId.current) e.preventDefault()
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                const id = dragId.current
+                dragId.current = null
+                setDrop(null)
+                if (id) onChange(moveToArea(binder, id, 'scraps'))
+              }}
+            >Drag scenes or passages here to keep them out of the book.</p>}
+        </div>
         <div className="trash-block">
           {areaHeader(
             'trash',

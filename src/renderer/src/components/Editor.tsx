@@ -4,6 +4,7 @@ import StarterKit from '@tiptap/starter-kit'
 import TextAlign from '@tiptap/extension-text-align'
 import Highlight from '@tiptap/extension-highlight'
 import type { PageSetup, RichDoc, SaveResult, TextStyle } from '../../../shared/types'
+import { Selection, TextSelection } from '@tiptap/pm/state'
 import { EmDash, Pagination } from '../editor/pagination'
 import { CommentMark, commentsAt } from '../editor/comments'
 import { SearchHighlight, setHighlight, type HighlightQuery } from '../editor/search'
@@ -87,6 +88,7 @@ export function Editor(props: Props): React.JSX.Element {
   const [pages, setPages] = useState(1)
   // "Fit width" (zoom 0): scale the page to the space available.
   const scrollRef = useRef<HTMLDivElement>(null)
+  const stackRef = useRef<HTMLDivElement>(null)
   const [avail, setAvail] = useState(0)
   useEffect(() => {
     const el = scrollRef.current
@@ -316,17 +318,24 @@ export function Editor(props: Props): React.JSX.Element {
       className={props.embeddedWidth !== undefined ? 'editor-embedded' : 'editor-scroll'}
       ref={scrollRef}
       onMouseDown={(e) => {
-        // Clicking around or below the text puts the cursor in it.
+        // Clicking in the margins or between the sheets puts the cursor on the nearest line of text,
+        // the way a word processor does (not at the end of the scene).
         const t = e.target as HTMLElement
         if ((t === e.currentTarget && props.embeddedWidth === undefined) || t.classList.contains('page') || t.classList.contains('page-stack')) {
           e.preventDefault()
-          editor?.commands.focus('end')
+          if (!editor || e.button !== 0) return
+          const pos = nearestPos(editor, stackRef.current, e.clientX, e.clientY, { pageH, gap: PAGE_GAP, top, contentH: pageH - top - bottom, pages })
+          const { state, view } = editor
+          const head = Selection.near(state.doc.resolve(pos), pos >= state.doc.content.size ? -1 : 1).head
+          const sel = e.shiftKey ? TextSelection.create(state.doc, state.selection.anchor, head) : TextSelection.near(state.doc.resolve(head))
+          view.dispatch(state.tr.setSelection(sel))
+          view.focus()
         }
       }}
     >
       {commentCss && <style>{commentCss}</style>}
       <div className="pages-zoom" style={{ zoom: effZoom }}>
-        <div className="page-stack" style={{ ...cssVars, width: pageW, height: stackH }} data-testid="page-stack" data-pages={pages}>
+        <div className="page-stack" ref={stackRef} style={{ ...cssVars, width: pageW, height: stackH }} data-testid="page-stack" data-pages={pages}>
           {Array.from({ length: pages }, (_, i) => (
             <div key={i} className="page" style={{ top: i * (pageH + PAGE_GAP), height: pageH, width: pageW }}>
               <span className="page-num" style={{ bottom: bottom / 2 - 8 }}>
@@ -341,4 +350,41 @@ export function Editor(props: Props): React.JSX.Element {
       </div>
     </div>
   )
+}
+
+/**
+ * The text position closest to a click outside the text (in a margin or between sheets): the click
+ * is moved into the text area of the page it landed on, then onto the nearest line.
+ */
+function nearestPos(
+  editor: TipTap,
+  stack: HTMLElement | null,
+  x: number,
+  y: number,
+  g: { pageH: number; gap: number; top: number; contentH: number; pages: number }
+): number {
+  const view = editor.view
+  const doc = view.state.doc
+  const end = doc.content.size
+  const root = (view.dom as HTMLElement).getBoundingClientRect()
+  if (!stack || !root.height) return end
+  const sr = stack.getBoundingClientRect()
+  const scale = sr.height / stack.offsetHeight || 1
+  // Page the click is on (a click in the gap counts for the page above it).
+  const local = (y - sr.top) / scale
+  const i = Math.max(0, Math.min(g.pages - 1, Math.floor(local / (g.pageH + g.gap))))
+  const textTop = i * (g.pageH + g.gap) + g.top
+  const ly = Math.max(textTop + 1, Math.min(textTop + g.contentH - 1, local))
+  const cy = sr.top + ly * scale
+  if (cy > root.bottom - 1) return end
+  const cx = Math.max(root.left + 2, Math.min(root.right - 2, x))
+  // A page-break spacer (the empty bit at the foot of a page) has no text: use the line above it.
+  let yy = Math.max(root.top + 1, cy)
+  for (const sp of view.dom.querySelectorAll<HTMLElement>('.page-spacer')) {
+    const r = sp.getBoundingClientRect()
+    if (yy >= r.top && yy <= r.bottom) yy = r.top - 2
+  }
+  const hit = view.posAtCoords({ left: cx, top: yy })
+  if (hit) return Math.max(0, Math.min(end, hit.pos))
+  return end
 }

@@ -19,8 +19,8 @@ export interface SearchSnippet {
 export interface SearchHit {
   id: string
   title: string
-  /** 'manuscript' or 'trash' */
-  area: 'manuscript' | 'trash'
+  /** 'manuscript', 'scraps' or 'trash' */
+  area: 'manuscript' | 'scraps' | 'trash'
   /** Matches in the text. */
   count: number
   /** The title itself matches. */
@@ -81,7 +81,7 @@ export function snippets(text: string, matches: [number, number][], max = 6): Se
 
 /** Searches the given items (already in binder order). */
 export function searchTexts(
-  items: { id: string; title: string; area: 'manuscript' | 'trash'; text: string }[],
+  items: { id: string; title: string; area: 'manuscript' | 'scraps' | 'trash'; text: string }[],
   query: string,
   opts: SearchOptions = {}
 ): SearchHit[] {

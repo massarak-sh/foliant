@@ -160,6 +160,11 @@ input:focus, select:focus { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px
 .binder ul { list-style: none; margin: 0; padding: 0; }
 .area-header { display: flex; align-items: center; font-size: 11px; color: var(--muted); font-weight: 600; padding: 12px 8px 4px; }
 .trash-block { margin-top: auto; padding-top: 12px; }
+/* Scraps: below the manuscript, clearly apart from it (tinted, with a rule above). */
+.scraps-block { margin-top: 8px; padding: 0 0 6px; border-top: 1px solid var(--line); background: rgb(0 0 0 / 2.5%); border-radius: 0 0 8px 8px; }
+.scraps-block .area-header .icon-btn.inline + .icon-btn.inline { margin-left: 0; }
+.scraps-block .binder-row .title { font-style: italic; }
+.scraps-empty { margin: 2px 10px 6px; line-height: 1.35; }
 .binder-row {
   position: relative; display: flex; align-items: center; gap: 5px; height: 28px; padding-right: 8px; border-radius: 7px;
   cursor: default; user-select: none; outline: none;
@@ -509,3 +514,5 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 @container (max-width: 860px) {
   .tool.wide .tool-label { display: none; }
 }
+
+.scrap-tag { margin-left: 10px; flex: none; padding: 1px 7px; border-radius: 9px; background: rgb(0 0 0 / 6%); color: var(--muted); font-size: 11px; white-space: nowrap; }
