@@ -39,7 +39,7 @@ describe('binder operations', () => {
     const sc2 = makeItem('scene', 'S2')
     ch1.children.push(sc1, sc2)
     const ch2 = makeItem('chapter', 'Ch2')
-    return { b: { formatVersion: 1, manuscript: [ch1, ch2], research: [], trash: [] }, ch1: ch1.id, sc1: sc1.id, sc2: sc2.id, ch2: ch2.id }
+    return { b: { formatVersion: 1, manuscript: [ch1, ch2], research: [], scraps: [], trash: [] }, ch1: ch1.id, sc1: sc1.id, sc2: sc2.id, ch2: ch2.id }
   }
 
   it('moves an item inside another, before and after', () => {

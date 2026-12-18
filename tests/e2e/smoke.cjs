@@ -494,6 +494,37 @@ async function waitSaved(page) {
   await page.waitForFunction(() => document.querySelector('.project-host:not([style*="none"]) [data-testid=editor]')?.textContent.includes('LASTWORDS'))
   await shot(page, '2-reopened')
 
+  step('clicking in the left margin puts the cursor on that line, not at the end of the scene')
+  const H = '.project-host:not([style*="none"])'
+  const at = await page.evaluate((H) => {
+    const p = document.querySelector(H + ' .page-text .ProseMirror > p')
+    p.scrollIntoView({ block: 'center' })
+    const r = p.getBoundingClientRect()
+    const pg = document.querySelector(H + ' .page').getBoundingClientRect()
+    return { x: pg.left + 12, y: r.top + 6, first: p.textContent }
+  }, H)
+  await page.mouse.click(at.x, at.y)
+  await page.keyboard.type('MARGIN')
+  await page.waitForFunction((H) => document.querySelector(H + ' .page-text .ProseMirror > p').textContent.startsWith('MARGIN'), H, { timeout: 3000 })
+  for (let i = 0; i < 6; i++) await page.keyboard.press('Backspace')
+  await waitSaved(page)
+
+  step('Scraps: a separate area below the manuscript, not counted')
+  const msBefore = await page.textContent(H + ' .statusbar .sb-shrink')
+  await page.click(H + ' [data-testid=add-scrap]')
+  await page.keyboard.type('Old opening')
+  await page.keyboard.press('Enter')
+  await page.waitForSelector(H + ' [data-testid=scrap-tag]')
+  await page.waitForSelector(H + ' [data-testid=editor]')
+  await page.click(H + ' [data-testid=editor]')
+  await page.keyboard.type('A paragraph I cut but might want back.')
+  await waitSaved(page)
+  assert.equal(await page.textContent(H + ' .statusbar .sb-shrink'), msBefore, 'scraps are not in the manuscript count')
+  const b5 = JSON.parse(fs.readFileSync(path.join(projectPath, 'binder.json'), 'utf8'))
+  assert.equal(b5.scraps[0].title, 'Old opening')
+  await shot(page, '15-scraps')
+  await page.click('[data-testid="binder-Scene 1"]')
+
   step('crash: kill the app mid-typing; edits must be recovered')
   await page.click('[data-testid=editor]')
   await page.keyboard.press('Control+End')

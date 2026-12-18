@@ -105,7 +105,7 @@ describe('dropping below the last binder item', () => {
     const ch2 = makeItem('chapter', 'Two')
     const c = makeItem('scene', 'C')
     ch2.children.push(c)
-    const binder = { formatVersion: 1, manuscript: [ch1, ch2], research: [], trash: [] }
+    const binder = { formatVersion: 1, manuscript: [ch1, ch2], research: [], scraps: [], trash: [] }
     let r = moveToManuscriptEnd(binder, a.id)
     expect(r.manuscript[1].children.map((x) => x.title)).toEqual(['C', 'A'])
     r = moveToManuscriptEnd(r, ch1.id)

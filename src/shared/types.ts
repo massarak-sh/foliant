@@ -5,7 +5,7 @@
  *
  *   My Novel.foliant/
  *     foliant.json            manifest: format version, title, writing defaults, languages
- *     binder.json             the binder tree (manuscript + trash), titles, kinds, order
+ *     binder.json             the binder tree (manuscript, scraps, trash), titles, kinds, order
  *     docs/<id>.json          text of each binder item (ProseMirror JSON)
  *     docs/<id>@<lang>.json   (phase 5) translation of the same item, side by side
  *     notes/<id>.json         (phase 3) notes attached to an item; notes/project.json for the project
@@ -75,6 +75,11 @@ export interface BinderFile {
   manuscript: BinderItem[]
   /** Unused (kept for compatibility); older projects' items here are moved to the trash on open. */
   research: BinderItem[]
+  /**
+   * Scraps: cut passages and spare scenes kept at hand, below the manuscript. Same structure as the
+   * manuscript, but not counted, not exported. Added Dec 2026; older projects get an empty list.
+   */
+  scraps: BinderItem[]
   trash: BinderItem[]
 }
 
