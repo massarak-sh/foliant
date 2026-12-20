@@ -96,6 +96,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
   const [upgraded, setUpgraded] = useState(project.upgraded ?? null)
   /** Export dialog: false = closed, null = whole manuscript, id = start with that binder item. */
   const [exportOpen, setExportOpen] = useState<false | null | string>(false)
+  const [exportMode, setExportMode] = useState<'export' | 'print'>('export')
   const [statsOpen, setStatsOpen] = useState(false)
   const [selWords, setSelWords] = useState(0)
   const [notesScope, setNotesScope] = useState<'item' | 'project'>(() => pref('foliant:notesScope', 'item'))
@@ -437,6 +438,10 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
       } else if (e.key === '5') {
         e.preventDefault()
         void takeSnapshot()
+      } else if (e.key.toLowerCase() === 'p' && !e.shiftKey) {
+        e.preventDefault()
+        setExportMode('print')
+        setExportOpen(null)
       } else if (e.key.toLowerCase() === 's' && !e.shiftKey) {
         e.preventDefault()
         void saveAll()
@@ -554,7 +559,10 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
         onQuickRef={(id) => {
           void handle.current?.flush().then(() => api().openQuickRef(path, id))
         }}
-        onExport={(id) => setExportOpen(id)}
+        onExport={(id) => {
+          setExportMode('export')
+          setExportOpen(id)
+        }}
       />
       )}
       <Splitter
@@ -636,7 +644,26 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
           <button className="tool" onClick={() => setStatsOpen(true)} title="Statistics: word counts over time and by chapter" data-testid="open-stats">
             <Icon name="chart" />
           </button>
-          <button className="tool" onClick={() => setExportOpen(null)} title="Export to Word, PDF, EPUB or FB2" data-testid="open-export">
+          <button
+            className="tool"
+            onClick={() => {
+              setExportMode('print')
+              setExportOpen(null)
+            }}
+            title="Print (Ctrl+P): the whole manuscript or chosen chapters, one page per sheet or two A5 pages on A4"
+            data-testid="open-print"
+          >
+            <Icon name="print" />
+          </button>
+          <button
+            className="tool"
+            onClick={() => {
+              setExportMode('export')
+              setExportOpen(null)
+            }}
+            title="Export to Word, PDF, EPUB or FB2"
+            data-testid="open-export"
+          >
             <Icon name="export" />
           </button>
           <button className="tool wide" onClick={() => void saveAll()} title="Foliant saves by itself as you type. This button just saves right now (Ctrl+S). Backups are separate, spare copies: see Settings › Backups." data-testid="save-project">
@@ -766,6 +793,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
           binder={binder}
           counts={counts}
           startWith={exportOpen}
+          mode={exportMode}
           flush={async () => {
             await handle.current?.flush()
             await flushAll()

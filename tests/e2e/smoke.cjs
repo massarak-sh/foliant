@@ -337,6 +337,25 @@ async function waitSaved(page) {
     assert.match(smf, /Example \/ THE LONG WINTER \/ 1/, 'manuscript header; the title page is not counted')
   }
 
+  step('print: Ctrl+P opens the print dialog; two A5 pages on A4 makes landscape A4 sheets')
+  await page.keyboard.press('Control+p')
+  await page.waitForSelector('[data-testid=print-run]')
+  assert.equal(await page.isVisible('[data-testid=export-format-pdf]'), false, 'no format choice when printing')
+  await page.click('[data-testid=layout-two-a5]')
+  await shot(page, '8c-print')
+  await page.click('[data-testid=export-dialog] >> text=Cancel')
+  {
+    const filePath = path.join(exportDir, 'book-2up.pdf')
+    const r = await page.evaluate(
+      ([p, req]) => window.foliant.exportProject(p, req),
+      [projectPath, { prefs: { ...man.export, format: 'pdf', look: 'project', layout: 'twoA5' }, ids: binder.manuscript.flatMap(function f(i) { return [i.id, ...i.children.flatMap(f)] }), filePath }]
+    )
+    assert.ok(r.ok, r.error)
+    const raw = fs.readFileSync(filePath, 'latin1')
+    const box = raw.match(/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)/)
+    assert.ok(box && Math.abs(+box[1] - 841.9) < 2 && Math.abs(+box[2] - 595.3) < 2, `A4 landscape sheet (${box && box.slice(1)})`)
+  }
+
   step('backups: back up now, then restore a backup as a separate copy')
   await page.click('[data-testid=open-settings]')
   await page.click('[data-testid=settings-backups]')

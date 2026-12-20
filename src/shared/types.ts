@@ -406,6 +406,11 @@ export interface ExportPrefs {
   contact: string
   /** No longer used (language versions were removed); older projects may still have it. */
   lang?: string
+  /**
+   * How pages go on paper when printing or making a PDF: one page per sheet (the project's own page
+   * size), or two A5 pages side by side on an A4 sheet in landscape.
+   */
+  layout?: 'single' | 'twoA5'
 }
 
 export const DEFAULT_EXPORT_PREFS: ExportPrefs = {
@@ -432,6 +437,8 @@ export interface ExportRequest {
 }
 
 export type ExportResult = { ok: true; path: string; words: number } | { ok: false; canceled?: boolean; error?: string }
+
+export type PrintResult = { ok: true; words: number } | { ok: false; canceled?: boolean; error?: string }
 
 /** App-wide preferences (userData/app-settings.json), the same for every project. */
 export interface AppPrefs {

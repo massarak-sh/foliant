@@ -6,8 +6,8 @@ import { ProjectStore, PROJECT_EXT } from './storage/project'
 import { exists, readJson, writeJsonVerified } from './storage/atomic'
 import { BackupManager } from './backup/manager'
 import { GoogleDrive } from './backup/drive'
-import { EXT, runExport } from './export/render'
-import { makePdfPrinter, registerPrintIpc } from './export/pdf'
+import { EXT, runExport, runPrint } from './export/render'
+import { makePdfPrinter, makePrinter, registerPrintIpc } from './export/pdf'
 import { WritingTools } from './writingTools'
 import type { SearchOptions } from '../shared/search'
 import type { AppPrefs, BackupSettings, BinderFile, CommentsFile, ExportRequest, Manifest, RecentProject, RichDoc } from '../shared/types'
@@ -300,6 +300,7 @@ async function loadRoute(w: BrowserWindow, hash: string): Promise<void> {
 
 const exported = new Set<string>()
 const printPdf = makePdfPrinter(loadRoute, path.join(__dirname, '../preload/index.js'))
+const printer = makePrinter(loadRoute, path.join(__dirname, '../preload/index.js'))
 
 function closeQuickRefs(projectPath?: string): void {
   for (const [w, p] of refWindows) if (!projectPath || p === projectPath) w.close()
@@ -502,6 +503,7 @@ function registerIpc(): void {
     if (r.ok) exported.add(r.path)
     return r
   })
+  handle('export:print', (p: string, req: ExportRequest) => runPrint(store(p), req, printer))
   // Only files Foliant itself just exported can be shown or opened from here.
   handle('export:show', (file: string) => exported.has(file) && shell.showItemInFolder(file))
   handle('export:open', async (file: string) => (exported.has(file) ? shell.openPath(file) : ''))

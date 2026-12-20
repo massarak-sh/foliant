@@ -19,6 +19,7 @@ import type {
   SnapshotMeta,
   ExportRequest,
   ExportResult,
+  PrintResult,
   AppPrefs,
   WritingToolsState
 } from '../shared/types'
@@ -68,6 +69,7 @@ const api = {
 
   /** Exports the manuscript (or the chosen items); asks where to save unless a path is given. */
   exportProject: (p: string, req: ExportRequest) => call<ExportResult>('export:run', p, req),
+  printProject: (p: string, req: ExportRequest) => call<PrintResult>('export:print', p, req),
   showExported: (file: string) => call<void>('export:show', file),
   openExported: (file: string) => call<string>('export:open', file),
   /** Used only by the hidden PDF window. */

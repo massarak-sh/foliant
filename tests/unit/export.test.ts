@@ -6,7 +6,7 @@ import { unzipSync, strFromU8 } from 'fflate'
 import { ProjectStore } from '../../src/main/storage/project'
 import { addItem, makeItem } from '../../src/shared/binder'
 import { compile, groupChapters, resolveLook, roundedWords, exportFileName } from '../../src/shared/export/compile'
-import { printHtml } from '../../src/shared/export/html'
+import { a5Look, printHtml } from '../../src/shared/export/html'
 import { toFb2 } from '../../src/shared/export/fb2'
 import { toEpub } from '../../src/shared/export/epub'
 import { toTxt } from '../../src/shared/export/txt'
@@ -115,6 +115,26 @@ describe('format writers', () => {
     expect(body).toContain('<em>early</em> &amp; stayed.')
     expect(body).toContain('<p class="scene-break">* * *</p>')
     expect(body).toContain('class="title-page"')
+  })
+
+  it('two A5 pages on A4: landscape sheet split into two A5 columns, new pages become new halves', async () => {
+    const { s, ids } = await book()
+    const docs: Record<string, RichDoc> = {}
+    for (const id of all(ids)) docs[id] = (await s.loadDoc(id)).content
+    const prefs = P({ layout: 'twoA5' })
+    const ms = compile(s.manifest, s.binder.manuscript, new Set(all(ids)), docs, prefs)
+    const look = resolveLook(s.manifest, prefs, ms.author)
+    const { css } = printHtml(ms, look, prefs)
+    expect(css).toContain('size: 297mm 210mm')
+    expect(css).toMatch(/\.book \{ columns: 2;/)
+    expect(css).not.toMatch(/break-(before|after): page/)
+    expect(css).toContain('break-before: column')
+    expect(css).toContain('counter(page, foliant-prev)')
+    // Margins shrink with the page (A4 → A5), but the text keeps its size.
+    expect(a5Look(look).page.marginLeftMm).toBeLessThan(look.page.marginLeftMm)
+    expect(css).toContain('font-size: 12pt')
+    // The normal layout is unchanged.
+    expect(printHtml(ms, look, P()).css).not.toContain('columns: 2')
   })
 
   it('FB2 is well-formed and nests chapters inside parts', async () => {
