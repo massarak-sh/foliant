@@ -672,16 +672,18 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
         <footer className="statusbar">
           <span data-testid="doc-count" title={live ? `${live.words.toLocaleString()} words, ${live.chars.toLocaleString()} characters with spaces${multi ? ' (all items shown)' : ''}` : undefined}>
             {selWords > 0 ? `${selWords.toLocaleString()} of ` : ''}
-            {live ? `${live.words.toLocaleString()} words · ${live.chars.toLocaleString()} chars` : ''}
+            {live ? `${live.words.toLocaleString()} words` : ''}
+            {live && <span className="sb-long"> · {live.chars.toLocaleString()} chars</span>}
           </span>
           <span className="sb-sep" />
           <button className="sb-btn sb-shrink" onClick={() => setStatsOpen(true)} title="Words in the whole manuscript (not counting the scraps or the trash). Click for statistics.">
-            Manuscript: {total.toLocaleString()} words
+            <span className="sb-long">Manuscript: {total.toLocaleString()} words</span>
+            <span className="sb-short">Total {total.toLocaleString()}</span>
           </button>
           <span className="sb-sep" />
           <button className="sb-btn today" onClick={() => setStatsOpen(true)} title="Words written and cut today in the manuscript (scraps are not counted). Click for statistics." data-testid="today-count">
             Today: <span className="plus">+{today.added.toLocaleString()}</span> <span className="minus">−{today.removed.toLocaleString()}</span>{' '}
-            <b>({net >= 0 ? '+' : '−'}{Math.abs(net).toLocaleString()} net)</b>
+            <b className="sb-long">({net >= 0 ? '+' : '−'}{Math.abs(net).toLocaleString()} net)</b>
           </button>
           {goal > 0 && (
             <>
@@ -890,7 +892,7 @@ function SaveIndicator({ status }: { status: SaveStatus }): React.JSX.Element {
     case 'saved':
       return (
         <span className="save ok" data-testid="save-status" title={status.at ? `Written to disk and checked at ${new Date(status.at).toLocaleTimeString()}` : 'Saved'}>
-          <Icon name="check" size={14} /> Saved{status.at ? ` · ${formatWhen(status.at)}` : ''}
+          <Icon name="check" size={14} /> Saved{status.at ? <span className="sb-long"> · {formatWhen(status.at)}</span> : ''}
         </span>
       )
     case 'dirty':
