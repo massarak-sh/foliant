@@ -110,24 +110,86 @@ export function textCss(look: ResolvedLook, unit: 'pt' | 'em' = 'pt'): string {
 `
 }
 
-/** A full HTML page for printing to PDF with Chromium. */
-export function printHtml(ms: Manuscript, look: ResolvedLook, prefs: ExportPrefs): { css: string; body: string } {
+/** A5, the half of an A4 sheet. */
+const A5 = { widthMm: 148, heightMm: 210 }
+
+/**
+ * The look for "two A5 pages on A4": the page becomes A5. Margins shrink in proportion when the
+ * project's page is bigger (an A4 page with 25 mm margins gets about 18 mm), but never below 10 mm.
+ * The text keeps its size, like a printed paperback.
+ */
+export function a5Look(look: ResolvedLook): ResolvedLook {
+  const p = look.page
+  const k = Math.min(1, A5.widthMm / p.widthMm)
+  const m = (v: number): number => Math.max(10, Math.round(v * k * 10) / 10)
+  return {
+    ...look,
+    page: { ...p, paper: 'A5', ...A5, marginTopMm: m(p.marginTopMm), marginBottomMm: m(p.marginBottomMm), marginLeftMm: m(p.marginLeftMm), marginRightMm: m(p.marginRightMm) }
+  }
+}
+
+/**
+ * Two A5 pages side by side on an A4 landscape sheet. Each sheet is one printed page split into two
+ * columns, each exactly the size of an A5 page's text area; the text flows down the left column,
+ * then the right one, then on to the next sheet. Breaks "to a new page" become breaks to a new column,
+ * and each half gets its own page number (left = odd, right = even).
+ */
+function twoUpCss(look: ResolvedLook, titlePage: boolean, font: string): string {
+  const p = look.page
+  // An A4 sheet is 297 mm wide, so each half is 148.5 mm (A5 is 148 mm: the half-millimetre is lost in the gutter).
+  const sheetW = 297
+  const half = sheetW / 2
+  const t = look.text
+  // The left and right margin boxes are centred under each half of the sheet.
+  const leftBox = (half - 2 * p.marginLeftMm).toFixed(1)
+  const rightBox = (half - 2 * p.marginRightMm).toFixed(1)
+  // counter(page) counts by 2 (the right-hand page); the left page shows one less.
+  const prev = Array.from({ length: 4000 }, (_, i) => `"${i + 1}"`).join(' ')
+  let css = `
+@page { size: ${sheetW}mm ${A5.heightMm}mm; margin: ${p.marginTopMm}mm ${p.marginRightMm}mm ${p.marginBottomMm}mm ${p.marginLeftMm}mm; counter-increment: page 2; }
+@counter-style foliant-prev { system: fixed 2; symbols: ${prev}; }
+html, body { margin: 0; padding: 0; background: #fff; }
+.book { columns: 2; column-gap: ${(p.marginLeftMm + p.marginRightMm).toFixed(1)}mm; column-fill: auto; }
+`
+  if (look.smf) {
+    const hdr = `"${cssStr(look.header ?? '')}"`
+    css += `@page { @top-left { content: ${hdr} counter(page, foliant-prev); width: ${leftBox}mm; text-align: right; font-family: ${font}; font-size: ${t.fontSizePt}pt; vertical-align: bottom; padding-bottom: 6mm; }
+  @top-right { content: ${hdr} counter(page); width: ${rightBox}mm; text-align: right; font-family: ${font}; font-size: ${t.fontSizePt}pt; vertical-align: bottom; padding-bottom: 6mm; } }
+`
+    if (titlePage) css += '@page :first { @top-left { content: none; } }\n'
+  } else {
+    css += `@page { @bottom-left { content: counter(page, foliant-prev); width: ${leftBox}mm; text-align: center; font-family: ${font}; font-size: 10pt; color: #666; }
+  @bottom-right { content: counter(page); width: ${rightBox}mm; text-align: center; font-family: ${font}; font-size: 10pt; color: #666; } }
+`
+    if (titlePage) css += '@page :first { @bottom-left { content: none; } }\n'
+  }
+  return css
+}
+
+/** A full HTML page for printing (or a PDF) with Chromium. */
+export function printHtml(ms: Manuscript, lookIn: ResolvedLook, prefs: ExportPrefs): { css: string; body: string } {
+  const twoUp = prefs.layout === 'twoA5'
+  const look = twoUp ? a5Look(lookIn) : lookIn
   const p = look.page
   const t = look.text
   const titlePage = prefs.titlePage
-  let pageCss = `
+  const font = `"${t.fontFamily}", ${look.smf ? 'serif' : '"EB Garamond", Georgia, serif'}`
+  let pageCss = twoUp
+    ? twoUpCss(look, titlePage, font)
+    : `
 @page { size: ${p.widthMm}mm ${p.heightMm}mm; margin: ${p.marginTopMm}mm ${p.marginRightMm}mm ${p.marginBottomMm}mm ${p.marginLeftMm}mm; }
 html, body { margin: 0; padding: 0; background: #fff; }
 `
-  const font = `"${t.fontFamily}", ${look.smf ? 'serif' : '"EB Garamond", Georgia, serif'}`
-  if (look.smf) {
+  if (twoUp) {
+    /* page numbers are in twoUpCss */
+  } else if (look.smf) {
     pageCss += `@page { @top-right { content: "${cssStr(look.header ?? '')}" counter(page); font-family: ${font}; font-size: ${t.fontSizePt}pt; vertical-align: bottom; padding-bottom: 6mm; } }\n`
     if (titlePage) pageCss += '@page :first { @top-right { content: none; } }\n'
   } else {
     pageCss += `@page { @bottom-center { content: counter(page); font-family: ${font}; font-size: 10pt; color: #666; } }\n`
     if (titlePage) pageCss += '@page :first { @bottom-center { content: none; } }\n'
   }
-  if (titlePage && look.smf) {
+  if (titlePage && look.smf && !twoUp) {
     // The title page isn't counted: the first page of the story is page 1.
     pageCss += '@page :first { counter-reset: page -1; }\n'
   }
@@ -150,7 +212,10 @@ html, body { margin: 0; padding: 0; background: #fff; }
   }
   body += unitsHtml(ms.units, look)
   body += '</div>\n'
-  return { css: pageCss + textCss(look), body }
+  let css = pageCss + textCss(look)
+  // In two-up, a "new page" is the next half-sheet (column).
+  if (twoUp) css = css.replace(/break-(before|after): page/g, 'break-$1: column')
+  return { css, body }
 }
 
 const cssStr = (s: string): string => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, ' ')

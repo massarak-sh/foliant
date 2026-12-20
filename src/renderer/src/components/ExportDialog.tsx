@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { BinderFile, BinderItem, ExportFormat, ExportPrefs, ExportResult, Manifest } from '../../../shared/types'
+import type { BinderFile, BinderItem, ExportFormat, ExportPrefs, ExportResult, Manifest, PrintResult } from '../../../shared/types'
 import { DEFAULT_EXPORT_PREFS } from '../../../shared/types'
 import { walk } from '../../../shared/binder'
 import { api } from '../api'
@@ -17,6 +17,8 @@ interface Props {
   flush: () => Promise<void>
   onSavePrefs: (prefs: ExportPrefs) => Promise<void>
   onClose: () => void
+  /** 'print' = the same dialog, but it prints instead of saving a file. */
+  mode?: 'export' | 'print'
 }
 
 const FORMATS: { id: ExportFormat; title: string; ext: string; hint: string }[] = [
@@ -39,7 +41,7 @@ function idsInside(it: BinderItem): string[] {
   return [...walk([it])].map((x) => x.id)
 }
 
-export function ExportDialog({ path, manifest, binder, counts, startWith, flush, onSavePrefs, onClose }: Props): React.JSX.Element {
+export function ExportDialog({ path, manifest, binder, counts, startWith, flush, onSavePrefs, onClose, mode = 'export' }: Props): React.JSX.Element {
   const [prefs, setPrefs] = useState<ExportPrefs>({ ...DEFAULT_EXPORT_PREFS, author: manifest.author ?? '', ...manifest.export })
   const set = (patch: Partial<ExportPrefs>): void => setPrefs((p) => ({ ...p, ...patch }))
   const everything = useMemo(() => [...walk(binder.manuscript)].filter((i) => i.includeInExport !== false).map((i) => i.id), [binder])
@@ -50,11 +52,15 @@ export function ExportDialog({ path, manifest, binder, counts, startWith, flush,
   })
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<ExportResult | null>(null)
+  const [printed, setPrinted] = useState<PrintResult | null>(null)
+  const printing = mode === 'print'
 
   const ids = scope === 'all' ? everything : [...walk(binder.manuscript)].map((i) => i.id).filter((id) => chosen.has(id))
   const words = ids.reduce((n, id) => n + (counts[id]?.words ?? 0), 0)
-  const plain = prefs.format === 'txt'
-  const ebook = prefs.format === 'epub' || prefs.format === 'fb2' || plain
+  const plain = !printing && prefs.format === 'txt'
+  const ebook = !printing && (prefs.format === 'epub' || prefs.format === 'fb2' || plain)
+  const paged = printing || prefs.format === 'pdf'
+  const twoUp = paged && prefs.layout === 'twoA5'
   const smf = prefs.look === 'smf' && !ebook
   const t = manifest.settings.text
   const pg = manifest.settings.page
@@ -82,6 +88,21 @@ export function ExportDialog({ path, manifest, binder, counts, startWith, flush,
       if (!(!r.ok && r.canceled)) setResult(r)
     } catch (e) {
       setResult({ ok: false, error: cleanError(e) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const print = async (): Promise<void> => {
+    setBusy(true)
+    setPrinted(null)
+    try {
+      await flush()
+      await onSavePrefs(prefs)
+      const r = await api().printProject(path, { prefs, ids })
+      if (!(!r.ok && r.canceled)) setPrinted(r)
+    } catch (e) {
+      setPrinted({ ok: false, error: cleanError(e) })
     } finally {
       setBusy(false)
     }
@@ -117,7 +138,7 @@ export function ExportDialog({ path, manifest, binder, counts, startWith, flush,
     <div className="modal-backdrop" onMouseDown={() => !busy && onClose()}>
       <div className="modal settings export" onMouseDown={(e) => e.stopPropagation()} data-testid="export-dialog">
         <div className="settings-head">
-          <h3>Export</h3>
+          <h3>{printing ? 'Print' : 'Export'}</h3>
           <div className="segmented">
             <button type="button" className={scope === 'all' ? 'on' : ''} onClick={() => setScope('all')} data-testid="export-scope-all">
               Whole manuscript
@@ -144,6 +165,7 @@ export function ExportDialog({ path, manifest, binder, counts, startWith, flush,
           </section>
         )}
 
+        {!printing && (
         <section>
           <h4>Format</h4>
           <div className="format-grid" role="radiogroup">
@@ -165,6 +187,25 @@ export function ExportDialog({ path, manifest, binder, counts, startWith, flush,
             ))}
           </div>
         </section>
+        )}
+
+        {paged && (
+          <section>
+            <h4>Pages on paper</h4>
+            <label className="check">
+              <input type="radio" name="layout" checked={!twoUp} onChange={() => set({ layout: 'single' })} data-testid="layout-single" />
+              <span>
+                One page per sheet <span className="muted">· {pg.paper === 'Custom' ? `${pg.widthMm}×${pg.heightMm} mm` : pg.paper}, like the page view</span>
+              </span>
+            </label>
+            <label className="check">
+              <input type="radio" name="layout" checked={twoUp} onChange={() => set({ layout: 'twoA5' })} data-testid="layout-two-a5" />
+              <span>
+                Two A5 pages side by side on A4 <span className="muted">· landscape, like an open book; same font size, margins scaled to A5</span>
+              </span>
+            </label>
+          </section>
+        )}
 
         <section>
           <h4>Look</h4>
@@ -239,6 +280,18 @@ export function ExportDialog({ path, manifest, binder, counts, startWith, flush,
           </label>
         </section>
 
+        {printed && (
+          <div className={`banner ${printed.ok ? 'info' : 'error'}`} data-testid="print-result">
+            {printed.ok ? (
+              <>
+                <Icon name="check" /> Sent {printed.words.toLocaleString()} words to the printer.
+              </>
+            ) : (
+              <>Couldn't print: {printed.error} You can export a PDF instead and print it from there.</>
+            )}
+          </div>
+        )}
+
         {result && (
           <div className={`banner ${result.ok ? 'info' : 'error'}`} data-testid="export-result">
             {result.ok ? (
@@ -264,11 +317,17 @@ export function ExportDialog({ path, manifest, binder, counts, startWith, flush,
           </span>
           <span className="grow" />
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
-            {result?.ok ? 'Done' : 'Cancel'}
+            {result?.ok || printed?.ok ? 'Done' : 'Cancel'}
           </button>
-          <button type="button" className="btn primary" onClick={() => void run()} disabled={busy || ids.length === 0} data-testid="export-run">
-            {busy ? 'Exporting…' : 'Export…'}
-          </button>
+          {printing ? (
+            <button type="button" className="btn primary" onClick={() => void print()} disabled={busy || ids.length === 0} data-testid="print-run">
+              <Icon name="print" size={14} /> {busy ? 'Printing…' : 'Print…'}
+            </button>
+          ) : (
+            <button type="button" className="btn primary" onClick={() => void run()} disabled={busy || ids.length === 0} data-testid="export-run">
+              {busy ? 'Exporting…' : 'Export…'}
+            </button>
+          )}
         </div>
       </div>
     </div>

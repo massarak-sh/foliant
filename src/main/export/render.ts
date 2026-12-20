@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import type { ExportRequest, ExportResult, RichDoc } from '../../shared/types'
+import type { ExportRequest, ExportResult, PrintResult, RichDoc } from '../../shared/types'
 import { DEFAULT_EXPORT_PREFS } from '../../shared/types'
 import { walk } from '../../shared/binder'
 import { compile, exportFileName, resolveLook, type Manuscript, type ResolvedLook } from '../../shared/export/compile'
-import { printHtml } from '../../shared/export/html'
+import { a5Look, printHtml } from '../../shared/export/html'
+import type { Printer } from './pdf'
 import { toEpub } from '../../shared/export/epub'
 import { toFb2 } from '../../shared/export/fb2'
 import { toTxt } from '../../shared/export/txt'
@@ -109,6 +110,24 @@ export async function runExport(
     const { data, words } = await renderExport(store, req, pdf)
     await writeExport(file, data)
     return { ok: true, path: file, words }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** Prints the chosen part of the manuscript, laid out exactly like the PDF export with the same options. */
+export async function runPrint(store: ProjectStore, req: ExportRequest, printer: Printer): Promise<PrintResult> {
+  const prefs = { ...DEFAULT_EXPORT_PREFS, ...req.prefs }
+  try {
+    await store.flush()
+    const { ms, look } = await buildManuscript(store, req)
+    const twoUp = prefs.layout === 'twoA5'
+    const page = (twoUp ? a5Look(look) : look).page
+    const paper = twoUp
+      ? { widthMm: 210, heightMm: 297, landscape: true }
+      : { widthMm: Math.min(page.widthMm, page.heightMm), heightMm: Math.max(page.widthMm, page.heightMm), landscape: page.widthMm > page.heightMm }
+    const r = await printer(printHtml(ms, look, prefs), paper)
+    return r.ok ? { ok: true, words: ms.words } : r
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }

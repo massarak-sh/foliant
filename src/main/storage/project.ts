@@ -116,12 +116,12 @@ export class ProjectStore {
       languages: [{ code: 'primary', name: 'Original' }]
     }
     if (initial) {
-      store.binder = { formatVersion: FORMAT_VERSION, manuscript: initial.manuscript, research: [], trash: initial.trash }
+      store.binder = { formatVersion: FORMAT_VERSION, manuscript: initial.manuscript, research: [], scraps: [], trash: initial.trash }
     } else {
       const chapter = makeItem('chapter', 'Chapter 1')
       const scene = makeItem('scene', 'Scene 1')
       chapter.children.push(scene)
-      store.binder = { formatVersion: FORMAT_VERSION, manuscript: [chapter], research: [], trash: [] }
+      store.binder = { formatVersion: FORMAT_VERSION, manuscript: [chapter], research: [], scraps: [], trash: [] }
     }
     // A brand-new project has nothing to protect yet: write straight to disk (verified), no journal.
     store.bulk = true
@@ -208,6 +208,7 @@ export class ProjectStore {
     }
     store.binder = await store.readWithFallback<BinderFile>('binder.json')
     store.binder.research ??= []
+    store.binder.scraps ??= []
     store.binder.trash ??= []
     if (store.binder.research.length) {
       // The separate "Notes & research" area was removed; keep anything that was there in the trash.
@@ -564,8 +565,9 @@ export class ProjectStore {
     return n
   }
 
-  private isTrashed(id: string): boolean {
-    for (const it of walk(this.binder.trash)) if (it.id === id) return true
+  /** Only the manuscript counts towards today's words (not the scraps or the trash). */
+  private inManuscript(id: string): boolean {
+    for (const it of walk(this.binder.manuscript)) if (it.id === id) return true
     return false
   }
 
@@ -603,7 +605,7 @@ export class ProjectStore {
       day.carried = { added: day.added, removed: day.removed }
       day.docs = {}
     }
-    if (!this.isTrashed(baseId(id))) {
+    if (this.inManuscript(baseId(id))) {
       const d = wordDelta(this.dayBase.texts[id], after)
       day.docs[id] = [d.added, d.removed]
       this.sessionDelta.set(id, wordDelta(this.sessionBase.get(id)!, after))
@@ -640,11 +642,12 @@ export class ProjectStore {
 
   // ---------- search ----------
 
-  /** Finds text in every scene (manuscript first, then the trash), from what is saved. */
+  /** Finds text in every scene (manuscript first, then the scraps, then the trash), from what is saved. */
   async search(query: string, opts: SearchOptions = {}): Promise<SearchHit[]> {
     await this.flush()
     const items = [
       ...[...walk(this.binder.manuscript)].map((it) => ({ it, area: 'manuscript' as const })),
+      ...[...walk(this.binder.scraps)].map((it) => ({ it, area: 'scraps' as const })),
       ...[...walk(this.binder.trash)].map((it) => ({ it, area: 'trash' as const }))
     ]
     return searchTexts(

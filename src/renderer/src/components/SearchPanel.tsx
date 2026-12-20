@@ -100,7 +100,7 @@ export function SearchPanel({ width, state, onState, hits, busy, current, onPick
       <div className="search-results" data-testid="search-results">
         {hits?.map((h, i) => (
           <div key={h.id} className="search-hit-item">
-            {(i === 0 || hits[i - 1].area !== h.area) && h.area === 'trash' && <div className="area-title">Trash</div>}
+            {(i === 0 || hits[i - 1].area !== h.area) && h.area !== 'manuscript' && <div className="area-title">{h.area === 'trash' ? 'Trash' : 'Scraps'}</div>}
             <button className={`search-item-title ${current?.id === h.id ? 'on' : ''}`} onClick={() => onPick(h.id, 0)} data-testid={`search-item-${h.title}`}>
               <span className="title">{h.title || 'Untitled'}</span>
               <span className="count">{h.count || (h.inTitle ? 'title' : '')}</span>
@@ -120,7 +120,7 @@ export function SearchPanel({ width, state, onState, hits, busy, current, onPick
             {h.count > h.snippets.length && <div className="search-more muted small">and {h.count - h.snippets.length} more (use the arrows above)</div>}
           </div>
         ))}
-        {!state.query.trim() && <p className="muted small search-hint">Type a word or phrase to find it in every scene, including the trash. Press Enter to jump from one match to the next.</p>}
+        {!state.query.trim() && <p className="muted small search-hint">Type a word or phrase to find it in every scene, including the scraps and the trash. Press Enter to jump from one match to the next.</p>}
       </div>
     </nav>
   )

@@ -5,7 +5,7 @@
  *
  *   My Novel.foliant/
  *     foliant.json            manifest: format version, title, writing defaults, languages
- *     binder.json             the binder tree (manuscript + trash), titles, kinds, order
+ *     binder.json             the binder tree (manuscript, scraps, trash), titles, kinds, order
  *     docs/<id>.json          text of each binder item (ProseMirror JSON)
  *     docs/<id>@<lang>.json   (phase 5) translation of the same item, side by side
  *     notes/<id>.json         (phase 3) notes attached to an item; notes/project.json for the project
@@ -75,6 +75,11 @@ export interface BinderFile {
   manuscript: BinderItem[]
   /** Unused (kept for compatibility); older projects' items here are moved to the trash on open. */
   research: BinderItem[]
+  /**
+   * Scraps: cut passages and spare scenes kept at hand, below the manuscript. Same structure as the
+   * manuscript, but not counted, not exported. Added Dec 2026; older projects get an empty list.
+   */
+  scraps: BinderItem[]
   trash: BinderItem[]
 }
 
@@ -401,6 +406,11 @@ export interface ExportPrefs {
   contact: string
   /** No longer used (language versions were removed); older projects may still have it. */
   lang?: string
+  /**
+   * How pages go on paper when printing or making a PDF: one page per sheet (the project's own page
+   * size), or two A5 pages side by side on an A4 sheet in landscape.
+   */
+  layout?: 'single' | 'twoA5'
 }
 
 export const DEFAULT_EXPORT_PREFS: ExportPrefs = {
@@ -427,6 +437,8 @@ export interface ExportRequest {
 }
 
 export type ExportResult = { ok: true; path: string; words: number } | { ok: false; canceled?: boolean; error?: string }
+
+export type PrintResult = { ok: true; words: number } | { ok: false; canceled?: boolean; error?: string }
 
 /** App-wide preferences (userData/app-settings.json), the same for every project. */
 export interface AppPrefs {

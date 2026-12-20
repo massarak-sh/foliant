@@ -147,12 +147,14 @@ input:focus, select:focus { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px
 
 /* ---------- project layout ---------- */
 .project { display: flex; height: 100%; width: 100%; position: relative; }
-.binder { width: 260px; min-width: 0; flex: none; background: var(--sidebar); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.binder { width: 260px; min-width: 0; max-width: 34vw; flex: none; background: var(--sidebar); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .center-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--canvas); }
-.side { width: 310px; flex: none; background: var(--sidebar); border-left: 1px solid var(--line); overflow: auto; display: flex; flex-direction: column; }
+.side { width: clamp(230px, 26vw, 310px); flex: none; background: var(--sidebar); border-left: 1px solid var(--line); overflow: auto; overflow-x: hidden; display: flex; flex-direction: column; }
 .side-head { display: flex; align-items: center; gap: 8px; padding: 10px 10px 0 12px; }
-.side-head .segmented { flex: 1; }
-.side-head .segmented button { flex: 1; }
+.side-head .segmented { flex: 1; min-width: 0; }
+.side-head > * { flex-shrink: 0; }
+.side-head > .segmented { flex-shrink: 1; }
+.side-head .segmented button { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- binder ---------- */
 .binder-actions { display: flex; gap: 6px; padding: 10px 10px 6px; }
@@ -160,6 +162,11 @@ input:focus, select:focus { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px
 .binder ul { list-style: none; margin: 0; padding: 0; }
 .area-header { display: flex; align-items: center; font-size: 11px; color: var(--muted); font-weight: 600; padding: 12px 8px 4px; }
 .trash-block { margin-top: auto; padding-top: 12px; }
+/* Scraps: below the manuscript, clearly apart from it (tinted, with a rule above). */
+.scraps-block { margin-top: 8px; padding: 0 0 6px; border-top: 1px solid var(--line); background: rgb(0 0 0 / 2.5%); border-radius: 0 0 8px 8px; }
+.scraps-block .area-header .icon-btn.inline + .icon-btn.inline { margin-left: 0; }
+.scraps-block .binder-row .title { font-style: italic; }
+.scraps-empty { margin: 2px 10px 6px; line-height: 1.35; }
 .binder-row {
   position: relative; display: flex; align-items: center; gap: 5px; height: 28px; padding-right: 8px; border-radius: 7px;
   cursor: default; user-select: none; outline: none;
@@ -247,7 +254,18 @@ input:focus, select:focus { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px
 .empty-center { flex: 1; display: flex; align-items: center; justify-content: center; }
 
 /* ---------- status bar ---------- */
-.statusbar { display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 28px; flex: none; background: var(--bg); border-top: 1px solid var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.statusbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 4px 14px; min-height: 28px; box-sizing: border-box; flex: none; background: var(--bg); border-top: 1px solid var(--line); font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; container-type: inline-size; }
+.statusbar > * { flex-shrink: 0; }
+.statusbar .sb-short { display: none; }
+/* Narrow windows: shorter labels first; anything that still doesn't fit goes onto a second line. */
+@container (max-width: 640px) {
+  .statusbar .sb-long { display: none; }
+  .statusbar .sb-short { display: inline; }
+  .statusbar { gap: 2px 8px; padding: 4px 10px; }
+}
+@container (max-width: 420px) {
+  .statusbar .sb-sep { display: none; }
+}
 .sb-sep { width: 1px; height: 12px; background: var(--line); }
 .plus { color: var(--plus); }
 .minus { color: var(--minus); }
@@ -413,8 +431,6 @@ select.block { width: 100%; }
 .share-bar { width: 70px; height: 4px; background: rgb(0 0 0 / 7%); border-radius: 2px; overflow: hidden; display: inline-block; }
 .share-bar span { display: block; height: 100%; background: var(--accent); }
 .pad { padding: 30px; }
-.statusbar > * { flex-shrink: 0; }
-.statusbar > [data-testid=doc-count] { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .binder-end-drop { flex: 1; min-height: 28px; position: relative; }
 .binder-end-drop.on::before { content: ''; position: absolute; left: 8px; right: 8px; top: 0; height: 2px; background: var(--accent); border-radius: 2px; }
 .settings-head { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
@@ -432,8 +448,6 @@ select.block { width: 100%; }
 .quickref-scroll { flex: 1; overflow: auto; padding: 12px; }
 .quickref-window .ref-text .comment { background: var(--comment-bg); }
 .modal.settings .backups-embedded label.inline input { width: 64px; }
-.statusbar > [data-testid=doc-count] { flex-shrink: 0; }
-.statusbar > .sb-shrink { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- export (phase 4) ---------- */
 .modal.export { width: 640px; }
@@ -509,3 +523,5 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 @container (max-width: 860px) {
   .tool.wide .tool-label { display: none; }
 }
+
+.scrap-tag { margin-left: 10px; flex: none; padding: 1px 7px; border-radius: 9px; background: rgb(0 0 0 / 6%); color: var(--muted); font-size: 11px; white-space: nowrap; }

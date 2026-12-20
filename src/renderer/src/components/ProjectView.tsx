@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor as TipTap } from '@tiptap/react'
 import type { BinderFile, DayStats, Manifest, OpenedProject, RichDoc, SaveResult } from '../../../shared/types'
-import { findItem, manuscriptOrder, manuscriptWords, walk } from '../../../shared/binder'
+import { findItem, locate, manuscriptOrder, manuscriptWords, walk } from '../../../shared/binder'
 import { dayKey } from '../../../shared/text'
 import { api } from '../api'
 import { cleanError } from '../App'
@@ -96,6 +96,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
   const [upgraded, setUpgraded] = useState(project.upgraded ?? null)
   /** Export dialog: false = closed, null = whole manuscript, id = start with that binder item. */
   const [exportOpen, setExportOpen] = useState<false | null | string>(false)
+  const [exportMode, setExportMode] = useState<'export' | 'print'>('export')
   const [statsOpen, setStatsOpen] = useState(false)
   const [selWords, setSelWords] = useState(0)
   const [notesScope, setNotesScope] = useState<'item' | 'project'>(() => pref('foliant:notesScope', 'item'))
@@ -437,6 +438,10 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
       } else if (e.key === '5') {
         e.preventDefault()
         void takeSnapshot()
+      } else if (e.key.toLowerCase() === 'p' && !e.shiftKey) {
+        e.preventDefault()
+        setExportMode('print')
+        setExportOpen(null)
       } else if (e.key.toLowerCase() === 's' && !e.shiftKey) {
         e.preventDefault()
         void saveAll()
@@ -554,7 +559,10 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
         onQuickRef={(id) => {
           void handle.current?.flush().then(() => api().openQuickRef(path, id))
         }}
-        onExport={(id) => setExportOpen(id)}
+        onExport={(id) => {
+          setExportMode('export')
+          setExportOpen(id)
+        }}
       />
       )}
       <Splitter
@@ -622,6 +630,11 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
             {item?.title ?? ''}
             {multi && <span className="muted"> · {viewIds.length} {viewIds.length === 1 ? 'item' : 'items'}, one after another</span>}
           </span>
+          {selected && locate(binder, selected)?.area === 'scraps' && (
+            <span className="scrap-tag" title="This is in Scraps: it isn't counted in the manuscript and is never exported." data-testid="scrap-tag">
+              Scraps · not counted
+            </span>
+          )}
           <span className="grow" />
           {!sideOpen && (
             <button className="tool" onClick={() => showSide(sideTab)} title="Show the sidebar (comments, notes, snapshots)" data-testid="open-sidebar">
@@ -631,7 +644,26 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
           <button className="tool" onClick={() => setStatsOpen(true)} title="Statistics: word counts over time and by chapter" data-testid="open-stats">
             <Icon name="chart" />
           </button>
-          <button className="tool" onClick={() => setExportOpen(null)} title="Export to Word, PDF, EPUB or FB2" data-testid="open-export">
+          <button
+            className="tool"
+            onClick={() => {
+              setExportMode('print')
+              setExportOpen(null)
+            }}
+            title="Print (Ctrl+P): the whole manuscript or chosen chapters, one page per sheet or two A5 pages on A4"
+            data-testid="open-print"
+          >
+            <Icon name="print" />
+          </button>
+          <button
+            className="tool"
+            onClick={() => {
+              setExportMode('export')
+              setExportOpen(null)
+            }}
+            title="Export to Word, PDF, EPUB or FB2"
+            data-testid="open-export"
+          >
             <Icon name="export" />
           </button>
           <button className="tool wide" onClick={() => void saveAll()} title="Foliant saves by itself as you type. This button just saves right now (Ctrl+S). Backups are separate, spare copies: see Settings › Backups." data-testid="save-project">
@@ -667,16 +699,18 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
         <footer className="statusbar">
           <span data-testid="doc-count" title={live ? `${live.words.toLocaleString()} words, ${live.chars.toLocaleString()} characters with spaces${multi ? ' (all items shown)' : ''}` : undefined}>
             {selWords > 0 ? `${selWords.toLocaleString()} of ` : ''}
-            {live ? `${live.words.toLocaleString()} words · ${live.chars.toLocaleString()} chars` : ''}
+            {live ? `${live.words.toLocaleString()} words` : ''}
+            {live && <span className="sb-long"> · {live.chars.toLocaleString()} chars</span>}
           </span>
           <span className="sb-sep" />
-          <button className="sb-btn sb-shrink" onClick={() => setStatsOpen(true)} title="Words in the whole manuscript (not counting the trash). Click for statistics.">
-            Manuscript: {total.toLocaleString()} words
+          <button className="sb-btn sb-shrink" onClick={() => setStatsOpen(true)} title="Words in the whole manuscript (not counting the scraps or the trash). Click for statistics.">
+            <span className="sb-long">Manuscript: {total.toLocaleString()} words</span>
+            <span className="sb-short">Total {total.toLocaleString()}</span>
           </button>
           <span className="sb-sep" />
-          <button className="sb-btn today" onClick={() => setStatsOpen(true)} title="Words written and cut today, in all scenes. Click for statistics." data-testid="today-count">
+          <button className="sb-btn today" onClick={() => setStatsOpen(true)} title="Words written and cut today in the manuscript (scraps are not counted). Click for statistics." data-testid="today-count">
             Today: <span className="plus">+{today.added.toLocaleString()}</span> <span className="minus">−{today.removed.toLocaleString()}</span>{' '}
-            <b>({net >= 0 ? '+' : '−'}{Math.abs(net).toLocaleString()} net)</b>
+            <b className="sb-long">({net >= 0 ? '+' : '−'}{Math.abs(net).toLocaleString()} net)</b>
           </button>
           {goal > 0 && (
             <>
@@ -759,6 +793,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
           binder={binder}
           counts={counts}
           startWith={exportOpen}
+          mode={exportMode}
           flush={async () => {
             await handle.current?.flush()
             await flushAll()
@@ -885,7 +920,7 @@ function SaveIndicator({ status }: { status: SaveStatus }): React.JSX.Element {
     case 'saved':
       return (
         <span className="save ok" data-testid="save-status" title={status.at ? `Written to disk and checked at ${new Date(status.at).toLocaleTimeString()}` : 'Saved'}>
-          <Icon name="check" size={14} /> Saved{status.at ? ` · ${formatWhen(status.at)}` : ''}
+          <Icon name="check" size={14} /> Saved{status.at ? <span className="sb-long"> · {formatWhen(status.at)}</span> : ''}
         </span>
       )
     case 'dirty':
