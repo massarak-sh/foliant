@@ -30,6 +30,17 @@ async function launch() {
 }
 
 const step = (s) => console.log('•', s)
+/** Waits (up to 10 s) until a file on disk passes `test`: saves happen a moment after typing stops. */
+async function waitForFile(page, file, test) {
+  const ok = () => {
+    try {
+      return test(fs.readFileSync(file, 'utf8'))
+    } catch {
+      return false
+    }
+  }
+  for (let i = 0; i < 50 && !ok(); i++) await page.waitForTimeout(200)
+}
 const shot = async (page, name) => shots && page.screenshot({ path: path.join(shots, name + '.png') })
 
 async function waitSaved(page) {
@@ -177,14 +188,15 @@ async function waitSaved(page) {
   await page.waitForSelector('[data-testid=comment-text]:focus')
   await page.keyboard.type('Which window? Make it the one with the cracked pane.')
   await page.waitForSelector('.page-text .comment')
-  await page.waitForTimeout(900)
   const cfile = path.join(projectPath, 'comments', scene1 + '.json')
+  await waitForFile(page, cfile, (t) => /cracked pane/.test(t))
+  await waitForFile(page, path.join(projectPath, 'docs', scene1 + '.json'), (t) => /"comment"/.test(t))
   assert.match(fs.readFileSync(cfile, 'utf8'), /cracked pane/)
   assert.match(fs.readFileSync(path.join(projectPath, 'docs', scene1 + '.json'), 'utf8'), /"comment"/)
   assert.match(await page.textContent('[data-testid=doc-count]'), /18 words/, 'comments do not count as words')
   await shot(page, '8-comments')
   await page.click('[data-testid=comment-resolve]')
-  await page.waitForTimeout(700)
+  await waitForFile(page, cfile, (t) => JSON.parse(t).comments[0].resolved === true)
   assert.equal(JSON.parse(fs.readFileSync(cfile, 'utf8')).comments[0].resolved, true)
   await page.click('text=Show 1 resolved')
   await page.click('[data-testid=comment-resolve]') // reopen
@@ -196,7 +208,7 @@ async function waitSaved(page) {
   await page.keyboard.press('Control+z')
   await page.waitForSelector('.page-text .comment')
   await page.waitForSelector('[data-testid=comment-card] >> text=cracked pane')
-  await page.waitForTimeout(900)
+  await waitForFile(page, cfile, (t) => !JSON.parse(t).comments[0].deleted)
   assert.ok(!JSON.parse(fs.readFileSync(cfile, 'utf8')).comments[0].deleted, 'undo revived the comment')
 
   step('notes for the scene and for the project')
