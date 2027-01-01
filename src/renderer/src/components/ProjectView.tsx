@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor as TipTap } from '@tiptap/react'
 import type { BinderFile, DayStats, Manifest, OpenedProject, RichDoc, SaveResult } from '../../../shared/types'
+import { openComments } from '../../../shared/types'
 import { findItem, locate, manuscriptOrder, manuscriptWords, walk } from '../../../shared/binder'
 import { dayKey } from '../../../shared/text'
 import { api } from '../api'
@@ -104,9 +105,21 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
   const [activeComment, setActiveComment] = useState<string | null>(null)
   const [focusComment, setFocusComment] = useState<string | null>(null)
   const clearFocusComment = useCallback(() => setFocusComment(null), [])
+  // ---- open comments in the whole project, shown in the binder ----
+  const [commentCounts, setCommentCounts] = useState<Record<string, number>>({})
+  useEffect(() => {
+    void api().commentCounts(path).then((c) => setCommentCounts((cur) => ({ ...c, ...cur }))).catch(() => undefined)
+  }, [path])
+  // The open scene's comments may not be saved yet: count them as they are on screen.
+  useEffect(() => {
+    const f = comments.file
+    if (f) setCommentCounts((c) => (c[f.docId] === openComments(f) ? c : { ...c, [f.docId]: openComments(f) }))
+  }, [comments.file])
+  const [dialogue, setDialogue] = useState<boolean>(() => pref('foliant:dialogue', false))
+  const [backingUp, setBackingUp] = useState(false)
   // ---- project search ----
-  const [searchOpen, setSearchOpen] = useState(false)
   const [search, setSearch] = useState<SearchState>({ query: '', matchCase: false, wholeWord: false })
+  const searchOpen = search.query.trim() !== ''
   const [hits, setHits] = useState<SearchHit[] | null>(null)
   const [searchBusy, setSearchBusy] = useState(false)
   const [searchRev, setSearchRev] = useState(0)
@@ -289,6 +302,34 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
     }
   }
 
+  /** Saves everything, then makes a backup right now (the same one as in Settings › Backups). */
+  const backUp = async (): Promise<void> => {
+    setBackingUp(true)
+    try {
+      await comments.flush()
+      await flushAll()
+      const r = await api().backupNow(path)
+      if (!r.ok) showToast(`Backup failed: ${r.error}`)
+      else if (r.skipped) showToast('Already backed up: nothing has changed since the last backup')
+      else showToast('Backup made and checked')
+    } catch (e) {
+      showToast(`Backup failed: ${cleanError(e)}`)
+    } finally {
+      setBackingUp(false)
+    }
+  }
+
+  /** Opens the next scene (in binder order, going round) that has open comments. */
+  const nextComments = (): void => {
+    const ids = [...walk([...binder.manuscript, ...binder.scraps])].map((i) => i.id)
+    const withComments = ids.filter((id) => commentCounts[id])
+    if (!withComments.length) return
+    const at = ids.indexOf(focusDoc ? baseId(focusDoc) : '')
+    const next = withComments.find((id) => ids.indexOf(id) > at) ?? withComments[0]
+    showSide('comments')
+    void select(next)
+  }
+
   // ---- Where she was: the open item, the scroll position and the cursor, restored on the next start ----
   const centerRef = useRef<HTMLElement | null>(null)
   const spotKey = `foliant:spot:${path}`
@@ -417,10 +458,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
     jumpTo(j.id, j.n, j.focus)
   }, [docs, jumpTo])
 
-  const openSearch = (): void => {
-    setSearchOpen(true)
-    setSearchFocus((v) => v + 1)
-  }
+  const openSearch = (): void => setSearchFocus((v) => v + 1)
 
   // Keyboard shortcuts (only for the visible project).
   useEffect(() => {
@@ -517,6 +555,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
       }
       activeComment={d.id === focusDoc ? activeComment : null}
       highlight={highlight && current?.id === d.id ? { ...highlight, current: current.n } : highlight}
+      dialogue={dialogue}
       label={findItem(binder, d.id)?.title}
       onAutoSnapshot={() => {
         setSnapVersion((v) => v + 1)
@@ -531,40 +570,38 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
 
   return (
     <div className="project">
-      {searchOpen ? (
-        <SearchPanel
-          width={binderWidth}
-          state={search}
-          onState={setSearch}
-          hits={hits}
-          busy={searchBusy}
-          current={current}
-          onPick={(id, n) => pickMatch(id, n, false)}
-          onClose={() => {
-            setSearchOpen(false)
-            setCurrent(null)
-          }}
-          focusTick={searchFocus}
-        />
-      ) : (
-      <Binder
-        onSearch={openSearch}
+      <SearchPanel
         width={binderWidth}
-        binder={binder}
-        counts={counts}
-        selected={selected}
-        onSelect={(id) => void select(id)}
-        onChange={changeBinder}
-        onEmptyTrash={() => void emptyTrash()}
-        onQuickRef={(id) => {
-          void handle.current?.flush().then(() => api().openQuickRef(path, id))
+        state={search}
+        onState={setSearch}
+        hits={hits}
+        busy={searchBusy}
+        current={current}
+        onPick={(id, n) => pickMatch(id, n, false)}
+        onClose={() => {
+          setSearch((s) => ({ ...s, query: '' }))
+          setCurrent(null)
         }}
-        onExport={(id) => {
-          setExportMode('export')
-          setExportOpen(id)
-        }}
-      />
-      )}
+        focusTick={searchFocus}
+      >
+        <Binder
+          comments={commentCounts}
+          onComments={nextComments}
+          binder={binder}
+          counts={counts}
+          selected={selected}
+          onSelect={(id) => void select(id)}
+          onChange={changeBinder}
+          onEmptyTrash={() => void emptyTrash()}
+          onQuickRef={(id) => {
+            void handle.current?.flush().then(() => api().openQuickRef(path, id))
+          }}
+          onExport={(id) => {
+            setExportMode('export')
+            setExportOpen(id)
+          }}
+        />
+      </SearchPanel>
       <Splitter
         width={binderWidth}
         onChange={setBinderWidth}
@@ -641,6 +678,20 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
               <Icon name="sidebar" />
             </button>
           )}
+          <button
+            className={`tool wide ${dialogue ? 'on' : ''}`}
+            title="Highlight dialogue while you work (only on screen: never saved, exported or printed)"
+            aria-label="Highlight dialogue"
+            aria-pressed={dialogue}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setDialogue(!dialogue)
+              setPref('foliant:dialogue', !dialogue)
+            }}
+            data-testid="toggle-dialogue"
+          >
+            <Icon name="quote" /> <span className="row-label">Dialogue</span>
+          </button>
           <button className="tool" onClick={() => setStatsOpen(true)} title="Statistics: word counts over time and by chapter" data-testid="open-stats">
             <Icon name="chart" />
           </button>
@@ -666,8 +717,11 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
           >
             <Icon name="export" />
           </button>
-          <button className="tool wide" onClick={() => void saveAll()} title="Foliant saves by itself as you type. This button just saves right now (Ctrl+S). Backups are separate, spare copies: see Settings › Backups." data-testid="save-project">
-            <Icon name="save" /> Save
+          <button className="tool wide" onClick={() => void saveAll()} aria-label="Save" title="Foliant saves by itself as you type. This button just saves right now (Ctrl+S). Backups are separate, spare copies: use Back up, next to this button." data-testid="save-project">
+            <Icon name="save" /> <span className="row-label">Save</span>
+          </button>
+          <button className="tool wide" onClick={() => void backUp()} disabled={backingUp} aria-label="Back up now" title="Make a backup copy of the whole project right now. Automatic backups and where they go: Settings › Backups." data-testid="back-up">
+            <Icon name="backup" /> <span className="row-label">{backingUp ? 'Backing up…' : 'Back up'}</span>
           </button>
           <button className="tool" onClick={() => setSettingsOpen('writing')} title="Project settings: text style, page, goal, backups" data-testid="open-settings">
             <Icon name="settings" />

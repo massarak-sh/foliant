@@ -13,6 +13,7 @@ import {
   FORMAT_VERSION,
   type BinderFile,
   type BinderItem,
+  openComments,
   type CommentsFile,
   type DayStats,
   type NoteFile,
@@ -668,6 +669,21 @@ export class ProjectStore {
     const rel = this.commentsRel(docId)
     if (!(await exists(this.abs(rel)))) return { formatVersion: FORMAT_VERSION, docId, comments: [] }
     return this.readWithFallback<CommentsFile>(rel)
+  }
+
+  /** How many open (not resolved, not deleted) comments each scene has; scenes without any are left out. */
+  async commentCounts(): Promise<Record<string, number>> {
+    const out: Record<string, number> = {}
+    const ids = [this.binder.manuscript, this.binder.scraps].flatMap((list) => [...walk(list)].map((it) => it.id))
+    await Promise.all(
+      ids.map(async (id) => {
+        // One unreadable comments file must not hide the others.
+        const f = await this.loadComments(id).catch(() => null)
+        const n = f ? openComments(f) : 0
+        if (n) out[id] = n
+      })
+    )
+    return out
   }
 
   saveComments(docId: string, file: CommentsFile): Promise<void> {

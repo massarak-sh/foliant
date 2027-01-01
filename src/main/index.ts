@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, safeStorage, shell } from 'electron'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { readScrivener, unpackZip } from './import/scrivener'
@@ -510,6 +510,10 @@ function registerIpc(): void {
 
   handle('quickref:open', (p: string, id: string) => openQuickRef(p, id))
   handle('comments:load', (p: string, id: string) => store(p).loadComments(id))
+  handle('comments:counts', (p: string) => store(p).commentCounts())
+  handle('theme:dark', (dark: boolean) => {
+    nativeTheme.themeSource = dark ? 'dark' : 'system'
+  })
   handle('comments:save', (p: string, id: string, f: CommentsFile) => store(p).saveComments(id, f))
   handle('note:load', (p: string, id: string) => store(p).loadNote(id))
   handle('note:save', (p: string, id: string, content: RichDoc) => store(p).saveNote(id, content))

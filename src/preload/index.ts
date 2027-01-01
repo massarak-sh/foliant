@@ -61,6 +61,10 @@ const api = {
   /** Opens a scene read-only in a small separate window. */
   openQuickRef: (p: string, id: string) => call<void>('quickref:open', p, id),
   loadComments: (p: string, id: string) => call<CommentsFile>('comments:load', p, id),
+  /** Open comments per scene, for the whole project. */
+  commentCounts: (p: string) => call<Record<string, number>>('comments:counts', p),
+  /** Dark title bar and menus to go with the dark color scheme. */
+  setDarkFrame: (dark: boolean) => call<void>('theme:dark', dark),
   saveComments: (p: string, id: string, f: CommentsFile) => call<void>('comments:save', p, id, f),
   /** `id` is a binder item id, or 'project' for the project's own notes. */
   loadNote: (p: string, id: string) => call<NoteFile>('note:load', p, id),

@@ -8,6 +8,7 @@ import { Selection, TextSelection } from '@tiptap/pm/state'
 import { EmDash, Pagination } from '../editor/pagination'
 import { CommentMark, commentsAt } from '../editor/comments'
 import { SearchHighlight, setHighlight, type HighlightQuery } from '../editor/search'
+import { DialogueHighlight, setDialogue } from '../editor/dialogue'
 import { countChars, countWords } from '../../../shared/text'
 import { api } from '../api'
 import { registerFlusher } from '../flush'
@@ -57,6 +58,8 @@ interface Props {
   onPageCount?: (n: number) => void
   /** Search matches to highlight (null = none). */
   highlight?: HighlightQuery | null
+  /** Highlight the dialogue (on screen only). */
+  dialogue?: boolean
   /** Scene title, for screen readers and grammar tools. */
   label?: string
   /** A snapshot was taken by itself (e.g. before a paste replaced the whole scene). */
@@ -194,6 +197,7 @@ export function Editor(props: Props): React.JSX.Element {
         Highlight,
         EmDash,
         CommentMark,
+        DialogueHighlight,
         SearchHighlight,
         Pagination.configure({ getGeometry: () => geometry.current, onPages: (n) => setPages(n) })
       ],
@@ -256,6 +260,9 @@ export function Editor(props: Props): React.JSX.Element {
   useEffect(() => {
     if (editor) setHighlight(editor, props.highlight ?? null)
   }, [editor, props.highlight])
+  useEffect(() => {
+    if (editor) setDialogue(editor, !!props.dialogue)
+  }, [editor, props.dialogue])
 
   useEffect(() => {
     cb.current.onEditor(editor)

@@ -23,10 +23,10 @@ import {
 import { Icon } from './Icon'
 
 interface Props {
-  /** Open project search. */
-  onSearch?: () => void
-  /** Width in px (the user can drag the edge). */
-  width?: number
+  /** Open comments per item id. */
+  comments: Record<string, number>
+  /** Go to the next scene with open comments. */
+  onComments: () => void
   binder: BinderFile
   counts: Record<string, { words: number }>
   selected: string | null
@@ -80,6 +80,10 @@ export function smartAdd(binder: BinderFile, kind: ItemKind, selected: string | 
   return { binder: addItem(binder, item), id: item.id }
 }
 
+/** Open comments on an item and everything inside it. */
+const commentsIn = (it: BinderItem, counts: Record<string, number>): number =>
+  [...walk([it])].reduce((n, i) => n + (counts[i.id] ?? 0), 0)
+
 interface Menu {
   x: number
   y: number
@@ -87,7 +91,7 @@ interface Menu {
   area: Area
 }
 
-export function Binder({ onSearch, width, binder, counts, selected, onSelect, onChange, onEmptyTrash, onQuickRef, onExport }: Props): React.JSX.Element {
+export function Binder({ comments, onComments, binder, counts, selected, onSelect, onChange, onEmptyTrash, onQuickRef, onExport }: Props): React.JSX.Element {
   const [renaming, setRenaming] = useState<string | null>(null)
   const [menu, setMenu] = useState<Menu | null>(null)
   const [drop, setDrop] = useState<{ id: string; pos: DropPosition } | null>(null)
@@ -195,6 +199,7 @@ export function Binder({ onSearch, width, binder, counts, selected, onSelect, on
 
   const row = (it: BinderItem, depth: number, area: Area): React.JSX.Element => {
     const total = totalWords(it, counts)
+    const notes = commentsIn(it, comments)
     const cls = ['binder-row', selected === it.id ? 'selected' : '', drop?.id === it.id ? `drop-${drop.pos}` : ''].join(' ')
     return (
       <li key={it.id} role="treeitem" aria-expanded={it.children.length ? !it.collapsed : undefined} aria-selected={selected === it.id}>
@@ -267,6 +272,12 @@ export function Binder({ onSearch, width, binder, counts, selected, onSelect, on
             />
           ) : (
             <span className="title">{it.title}</span>
+          )}
+          {notes > 0 && (
+            <span className="comment-count" title={`${notes} open ${notes === 1 ? 'comment' : 'comments'}${it.children.length ? ' in here' : ''}`} data-testid={`comments-${it.title}`}>
+              <Icon name="comment" size={12} />
+              {notes}
+            </span>
           )}
           {total > 0 && <span className="count">{total.toLocaleString()}</span>}
         </div>
@@ -390,8 +401,10 @@ export function Binder({ onSearch, width, binder, counts, selected, onSelect, on
     )
   }
 
+  const openTotal = [...binder.manuscript, ...binder.scraps].reduce((n, it) => n + commentsIn(it, comments), 0)
+
   return (
-    <nav className="binder" aria-label="Binder" style={width ? { width } : undefined}>
+    <nav className="binder" aria-label="Binder">
       <div className="binder-actions">
         <button className="btn small" onClick={() => add('chapter')} title="New chapter" data-testid="add-chapter">
           <Icon name="plus" size={13} /> Chapter
@@ -402,13 +415,18 @@ export function Binder({ onSearch, width, binder, counts, selected, onSelect, on
         <button className="btn small" onClick={() => add('section')} title="New section" data-testid="add-section">
           <Icon name="plus" size={13} /> Section
         </button>
-        <span className="grow" />
-        {onSearch && (
-          <button className="icon-btn subtle" onClick={onSearch} title="Search the whole project (Ctrl+F)" aria-label="Search" data-testid="open-search">
-            <Icon name="search" />
-          </button>
-        )}
       </div>
+      <button
+        className={`comments-bar ${openTotal ? 'some' : ''}`}
+        onClick={onComments}
+        disabled={!openTotal}
+        title={openTotal ? 'Open comments in the whole project. Click to go to the next scene that has some.' : 'There are no open comments in this project'}
+        data-testid="comments-bar"
+      >
+        <Icon name="comment" size={14} />
+        <span className="title">{openTotal ? `${openTotal.toLocaleString()} open ${openTotal === 1 ? 'comment' : 'comments'}` : 'No open comments'}</span>
+        {openTotal > 0 && <Icon name="chevron" size={13} />}
+      </button>
       <div className="binder-tree">
         {areaHeader('manuscript')}
         <ul role="tree">{binder.manuscript.map((it) => row(it, 0, 'manuscript'))}</ul>
