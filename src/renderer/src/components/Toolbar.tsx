@@ -6,12 +6,16 @@ interface Props {
   editor: Editor | null
   zoom: number
   onZoom: (z: number) => void
+  /** One step bigger (1) or smaller (-1). */
+  onZoomStep: (dir: 1 | -1) => void
   onComment: () => void
 }
 
+export const ZOOM_MIN = 0.5
+export const ZOOM_MAX = 2.5
 const ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2]
 
-export function Toolbar({ editor, zoom, onZoom, onComment }: Props): React.JSX.Element {
+export function Toolbar({ editor, zoom, onZoom, onZoomStep, onComment }: Props): React.JSX.Element {
   // Re-render when the selection or marks change so buttons show the active state.
   const [, force] = useReducer((n: number) => n + 1, 0)
   useEffect(() => {
@@ -91,14 +95,22 @@ export function Toolbar({ editor, zoom, onZoom, onComment }: Props): React.JSX.E
         <Icon name="comment" /> <span className="tool-label">Comment</span>
       </button>
       <span className="grow" />
-      <select className="tool-select" title="Zoom" value={zoom} onChange={(e) => onZoom(Number(e.target.value))}>
+      <span className="zoom">
+      <button className="tool" title="Smaller page (Ctrl+−)" aria-label="Smaller page" onClick={() => onZoomStep(-1)} disabled={zoom > 0 && zoom <= ZOOM_MIN} data-testid="zoom-out">
+        <Icon name="minus" size={14} />
+      </button>
+      <select className="tool-select" title="Page size on screen (Ctrl+0: fit width)" data-testid="zoom" value={zoom} onChange={(e) => onZoom(Number(e.target.value))}>
         <option value={0}>Fit width</option>
-        {ZOOMS.map((z) => (
+        {[...new Set(zoom > 0 ? [...ZOOMS, zoom] : ZOOMS)].sort((a, b) => a - b).map((z) => (
           <option key={z} value={z}>
             {Math.round(z * 100)}%
           </option>
         ))}
       </select>
+      <button className="tool" title="Bigger page (Ctrl++)" aria-label="Bigger page" onClick={() => onZoomStep(1)} disabled={zoom >= ZOOM_MAX} data-testid="zoom-in">
+        <Icon name="plus" size={14} />
+      </button>
+      </span>
     </div>
   )
 }

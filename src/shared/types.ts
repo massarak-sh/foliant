@@ -217,6 +217,9 @@ export interface CommentsFile {
   comments: CommentRecord[]
 }
 
+/** Comments still to be dealt with. */
+export const openComments = (f: CommentsFile): number => f.comments.filter((c) => !c.resolved && !c.deleted).length
+
 /** Notes attached to a binder item (notes/<id>.json) or to the whole project (notes/project.json). */
 export interface NoteFile {
   formatVersion: number

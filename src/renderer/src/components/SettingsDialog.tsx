@@ -3,6 +3,7 @@ import type { Manifest, PageSetup } from '../../../shared/types'
 import { DEFAULT_SETTINGS, MANUSCRIPT_FORMAT } from '../../../shared/types'
 import { WritingToolsSettings } from './WritingToolsSettings'
 import { api } from '../api'
+import { DIALOGUE_COLORS, setDialogueColor, setTheme, useDialogueColor, useTheme } from '../theme'
 import { BackupDialog } from './BackupDialog'
 import type { OpenedProject } from '../../../shared/types'
 
@@ -31,6 +32,8 @@ interface Props {
 export function SettingsDialog({ manifest, path, onClose, onSave, initialTab = 'writing', onRestored }: Props): React.JSX.Element {
   const [m, setM] = useState<Manifest>(structuredClone(manifest))
   const [tab, setTab] = useState<SettingsTab>(initialTab)
+  const theme = useTheme()
+  const dialogueColor = useDialogueColor()
   const t = m.settings.text
   const p = m.settings.page
   const setText = (patch: Partial<typeof t>): void => setM({ ...m, settings: { ...m.settings, text: { ...t, ...patch } } })
@@ -86,6 +89,35 @@ export function SettingsDialog({ manifest, path, onClose, onSave, initialTab = '
             Author
             <input value={m.author ?? ''} onChange={(e) => setM({ ...m, author: e.target.value })} />
           </label>
+        </section>
+
+        <section>
+          <h4>Colors</h4>
+          <p className="hint">For all your projects, and only on screen: exports and prints stay black on white. Changes right away.</p>
+          <div className="segmented" style={{ justifySelf: 'start' }}>
+            <button type="button" className={theme === 'light' ? 'on' : ''} aria-pressed={theme === 'light'} onClick={() => setTheme('light')} data-testid="theme-light">
+              Light
+            </button>
+            <button type="button" className={theme === 'charcoal' ? 'on' : ''} aria-pressed={theme === 'charcoal'} onClick={() => setTheme('charcoal')} data-testid="theme-charcoal">
+              Charcoal
+            </button>
+          </div>
+          <div className="swatches" role="group" aria-label="Dialogue highlight">
+            <span>Dialogue highlight</span>
+            {DIALOGUE_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={dialogueColor === c ? 'on' : ''}
+                style={{ background: `var(--dlg-${c})` }}
+                title={c[0].toUpperCase() + c.slice(1)}
+                aria-label={c}
+                aria-pressed={dialogueColor === c}
+                onClick={() => setDialogueColor(c)}
+                data-testid={`dialogue-${c}`}
+              />
+            ))}
+          </div>
         </section>
 
         <section>

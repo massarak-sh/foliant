@@ -45,7 +45,8 @@ jobs:
         with:
           name: Foliant-Windows-installer
           path: dist/Foliant-Setup-*.exe
-          retention-days: 30
+          # A free private repository holds 500 MB in all, and each installer is about 120 MB.
+          retention-days: 7
       - name: Attach to release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2

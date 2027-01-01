@@ -131,11 +131,18 @@ On top of that:
 
 ## Search
 
-Press **Ctrl+F** (or the magnifier above the binder) to search every scene, including the trash. Results show each scene with the matching lines; click one, or press **Enter** / **Shift+Enter** to go to the next / previous match. Matches are highlighted in the text while the search is open. *Match case* and *Whole words* narrow it down; a plain `'` also finds curly apostrophes.
+Type in the search box at the top of the binder (or press **Ctrl+F**) to search every scene, including the trash. Results show each scene with the matching lines; click one, or press **Enter** / **Shift+Enter** to go to the next / previous match. Matches are highlighted in the text until you clear the search (**Esc**). *Match case* and *Whole words* narrow it down; a plain `'` also finds curly apostrophes.
+
+## Working view
+
+- **Dialogue** (above the page) highlights everything spoken: “…”, „…”, «…», "…", British ‘…’ and dialogue that starts with a dash. It is only a view: nothing is added to the text, and it never shows in exports or prints.
+- **Open comments** are counted at the top of the binder for the whole project, and next to each scene and chapter. Click the count at the top to go through the scenes that have some.
+- **Colors**: the moon / sun button at the top right switches between Light and Charcoal (dark). The same choice, and the color of the dialogue highlight, are in **⚙ Project settings → Writing**. It applies to all projects and only on screen.
+- **Page size**: **−** and **+** above the page (or **Ctrl+−** / **Ctrl++**), and **Ctrl+0** to fit the width.
 
 ## Backups
 
-Inside a project, open **⚙ Project settings → Backups** (or click the backup status in the bottom bar). The backup settings are the same for all projects.
+To make a backup right now, click **Back up** next to Save. For everything else, open **⚙ Project settings → Backups** (or click the backup status in the bottom bar). The backup settings are the same for all projects.
 
 - **Automatic**: every 30 minutes while a project is open, and again when you close it or quit Foliant, Foliant packs the *whole* project (text, binder, snapshots, settings, word history) into one zip file. If nothing changed since the last one, it doesn't make a new one.
 - **Checked**: each zip is read back and unpacked in memory, and every file inside is compared with the original before Foliant counts it as a backup.

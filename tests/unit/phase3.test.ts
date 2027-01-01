@@ -5,7 +5,7 @@ import path from 'node:path'
 import { ProjectStore } from '../../src/main/storage/project'
 import { trashItem } from '../../src/shared/binder'
 import { dailySeries, niceTicks, summarize, weeklySeries } from '../../src/shared/stats'
-import type { DayStats, RichDoc } from '../../src/shared/types'
+import type { CommentRecord, DayStats, RichDoc } from '../../src/shared/types'
 
 const para = (...texts: string[]): RichDoc => ({
   type: 'doc',
@@ -18,6 +18,18 @@ beforeEach(async () => {
 })
 
 describe('comments and notes', () => {
+  it('counts the open comments of each scene, leaving out resolved, deleted and trashed ones', async () => {
+    const s = await ProjectStore.create(dir, 'Book')
+    const a = s.binder.manuscript[0].children[0].id
+    const t = new Date().toISOString()
+    const c = (id: string, more = {}): CommentRecord => ({ id, text: 'x', quote: 'y', created: t, modified: t, ...more })
+    expect(await s.commentCounts()).toEqual({})
+    await s.saveComments(a, { formatVersion: 1, docId: a, comments: [c('1'), c('2'), c('3', { resolved: true }), c('4', { deleted: true })] })
+    expect(await s.commentCounts()).toEqual({ [a]: 2 })
+    await s.saveBinder(trashItem(s.binder, a))
+    expect(await s.commentCounts()).toEqual({})
+  })
+
   it('saves comments and notes, reopens them, and removes them with the trash', async () => {
     const s = await ProjectStore.create(dir, 'Book')
     const id = s.binder.manuscript[0].children[0].id

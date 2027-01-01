@@ -18,14 +18,18 @@ interface Props {
   current: { id: string; n: number } | null
   onPick: (id: string, n: number) => void
   onClose: () => void
+  /** The binder, shown under the search box while nothing is being searched for. */
+  children: React.ReactNode
   /** Bumped to put the cursor back into the search box. */
   focusTick: number
 }
 
-/** Project search: takes the binder's place while it is open. */
-export function SearchPanel({ width, state, onState, hits, busy, current, onPick, onClose, focusTick }: Props): React.JSX.Element {
+/** The left pane: the search box on top, and below it the binder or, while there is something to find, the matches. */
+export function SearchPanel({ width, state, onState, hits, busy, current, onPick, onClose, focusTick, children }: Props): React.JSX.Element {
   const input = useRef<HTMLInputElement>(null)
+  const open = state.query.trim() !== ''
   useEffect(() => {
+    if (!focusTick) return
     input.current?.focus()
     input.current?.select()
   }, [focusTick])
@@ -40,10 +44,10 @@ export function SearchPanel({ width, state, onState, hits, busy, current, onPick
   }
 
   return (
-    <nav className="binder search-panel" style={{ width }} aria-label="Search" data-testid="search-panel">
+    <div className="left-pane" style={{ width }}>
       <div className="search-head">
         <div className="search-box">
-          <Icon name="search" size={14} />
+          <Icon name="search" />
           <input
             ref={input}
             type="text"
@@ -57,21 +61,26 @@ export function SearchPanel({ width, state, onState, hits, busy, current, onPick
                 go(e.shiftKey ? -1 : 1)
               }
             }}
+            title="Find a word or phrase in every scene, including the scraps and the trash (Ctrl+F). Enter jumps to the next match."
             aria-label="Search the project"
             data-testid="search-input"
           />
-          <button className="icon-btn subtle" onClick={onClose} title="Close search (Esc) and go back to the binder" aria-label="Close search" data-testid="close-search">
-            <Icon name="close" size={14} />
-          </button>
+          {state.query ? (
+            <button className="icon-btn subtle" onClick={onClose} title="Clear the search (Esc) and go back to the binder" aria-label="Clear the search" data-testid="close-search">
+              <Icon name="close" size={14} />
+            </button>
+          ) : (
+            <span className="search-key">Ctrl+F</span>
+          )}
         </div>
-        <div className="search-opts">
+        {open && <div className="search-opts">
           <label title="Only find the same capital and small letters">
             <input type="checkbox" checked={state.matchCase} onChange={(e) => onState({ ...state, matchCase: e.target.checked })} /> Match case
           </label>
           <label title="Don't find the word inside longer words">
             <input type="checkbox" checked={state.wholeWord} onChange={(e) => onState({ ...state, wholeWord: e.target.checked })} /> Whole words
           </label>
-        </div>
+        </div>}
         {state.query.trim() && hits && (
           <div className="search-summary">
             <span data-testid="search-summary">
@@ -97,7 +106,7 @@ export function SearchPanel({ width, state, onState, hits, busy, current, onPick
           </div>
         )}
       </div>
-      <div className="search-results" data-testid="search-results">
+      {open ? <nav className="search-results" aria-label="Search results" data-testid="search-results">
         {hits?.map((h, i) => (
           <div key={h.id} className="search-hit-item">
             {(i === 0 || hits[i - 1].area !== h.area) && h.area !== 'manuscript' && <div className="area-title">{h.area === 'trash' ? 'Trash' : 'Scraps'}</div>}
@@ -120,8 +129,7 @@ export function SearchPanel({ width, state, onState, hits, busy, current, onPick
             {h.count > h.snippets.length && <div className="search-more muted small">and {h.count - h.snippets.length} more (use the arrows above)</div>}
           </div>
         ))}
-        {!state.query.trim() && <p className="muted small search-hint">Type a word or phrase to find it in every scene, including the scraps and the trash. Press Enter to jump from one match to the next.</p>}
-      </div>
-    </nav>
+      </nav> : children}
+    </div>
   )
 }

@@ -10,6 +10,7 @@ import './styles/app.css'
 import { App } from './App'
 import { QuickRefWindow } from './components/QuickRef'
 import { runPrintPage } from './printPage'
+import { startTheme } from './theme'
 
 // The same page also serves the small quick-reference windows (#quickref?project=…&id=…).
 const hash = window.location.hash
@@ -18,6 +19,7 @@ const q = hash.startsWith('#quickref?') ? new URLSearchParams(hash.slice('#quick
 if (hash.startsWith('#print?')) {
   void runPrintPage(new URLSearchParams(hash.slice('#print?'.length)).get('job') ?? '')
 } else {
+  startTheme(!q)
   createRoot(document.getElementById('root')!).render(
     q ? <QuickRefWindow projectPath={q.get('project') ?? ''} initialId={q.get('id') ?? ''} /> : <App />
   )
