@@ -10,6 +10,16 @@ describe('finding dialogue', () => {
     expect(spoken('„Idź”, powiedział. „Geh“, sagte er. «Ідзі», сказаў ён.')).toEqual(['„Idź”', '„Geh“', '«Ідзі»'])
   })
 
+  it('copes with straight, curly and wrongly turned marks mixed in one paragraph', () => {
+    expect(
+      spoken('"I taught myself. Why I had to go on.” The chamber hummed. “And now you\'re telling me I was made to—“ Her voice broke. ”Many times, it served some purpose?” She trembled. “You\'re telling me I needed it?"')
+    ).toEqual(['"I taught myself. Why I had to go on.”', '“And now you\'re telling me I was made to—“', '”Many times, it served some purpose?”', '“You\'re telling me I needed it?"'])
+    expect(spoken('He was 5\'10" and thin. "Was he?"')).toEqual(['"Was he?"'])
+    expect(spoken('She stopped—“No.” Then: («Так») and « Oui », he said.')).toEqual(['“No.”', '«Так»', '« Oui »'])
+    // A forgotten closing mark doesn't turn the rest of the paragraph inside out.
+    expect(spoken('“Wait, she said. “Now go.” He went.')).toEqual(['“Wait, she said.', '“Now go.”'])
+  })
+
   it('marks speech that goes on in the next paragraph up to the end of this one', () => {
     expect(spoken('He sighed. “It was long ago')).toEqual(['“It was long ago'])
   })

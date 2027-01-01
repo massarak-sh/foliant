@@ -37,7 +37,13 @@
   --mark: #fff3a3;
   --hit: #ffe58f;
   --hit-now: #ffb340;
-  --dialogue: #cfe9e5;
+  --dialogue: var(--dlg-lilac);
+  --dlg-lilac: #e4dcfa;
+  --dlg-blue: #d3e6fb;
+  --dlg-teal: #cfe9e5;
+  --dlg-green: #dcf0d0;
+  --dlg-rose: #fadce4;
+  --dlg-grey: #e4e4e8;
   --err-bg: #ffebed;
   --info-bg: #e8f6ec;
   --info-ink: #1b6b30;
@@ -148,6 +154,11 @@ input:focus, select:focus { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px
 .tab.home.active::after { display: none; }
 .tab.home:hover:not(.active), .tab.add:hover { background: rgb(var(--tint) / 6%); }
 .tab.add { color: var(--muted); font-size: 17px; font-weight: 400; margin-left: 4px; }
+.theme-switch { position: sticky; right: 0; margin: 0 0 4px auto; flex: none; width: 30px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 7px; background: var(--tabbar); color: var(--ink-2); cursor: pointer; }
+.theme-switch:hover { color: var(--accent); }
+.swatches { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 500; color: var(--ink-2); }
+.swatches button { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+.swatches button.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
 .tab-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab-close { flex: none; border: 0; background: transparent; width: 18px; height: 18px; border-radius: 5px; cursor: pointer; color: var(--muted); font-size: 15px; line-height: 1; opacity: 0; }
 .tab:hover .tab-close, .tab.active .tab-close { opacity: 1; }
@@ -248,15 +259,19 @@ input:focus, select:focus { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px
 
 /* ---------- toolbar ---------- */
 .toolbar { display: flex; align-items: center; gap: 2px; padding: 6px 10px; background: var(--bg); border-bottom: 1px solid var(--line); flex: none; flex-wrap: wrap; }
-.tool { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 30px; height: 28px; padding: 0 7px; border: 0; border-radius: 7px; background: transparent; cursor: pointer; color: var(--ink-2); font-size: 14px; }
+.tool { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: 7px; background: transparent; cursor: pointer; color: var(--ink-2); font-size: 14px; }
 .tool.wide { font-size: 12.5px; font-weight: 500; padding: 0 10px; }
 .tool:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
 .tool.on { background: var(--accent-soft); color: var(--accent); }
 .tool:disabled { opacity: .3; cursor: default; }
 .tool-select { height: 28px; padding: 0 6px; border-radius: 7px; border: 0; box-shadow: none !important; background: transparent; cursor: pointer; font-weight: 500; }
+/* Windows draws the open list itself: without these it is light text on white in the dark scheme. */
+select option { background-color: var(--panel); color: var(--ink); }
+.zoom { display: inline-flex; align-items: center; flex: none; }
+.zoom .tool { min-width: 26px; padding: 0 5px; }
 .tool-select:hover { background: var(--hover); }
-.sep { width: 1px; height: 16px; background: var(--line); margin: 0 6px; }
-.doc-title-row { display: flex; align-items: center; gap: 2px; padding: 8px 10px 0 18px; flex: none; }
+.sep { width: 1px; height: 16px; background: var(--line); margin: 0 3px; }
+.doc-title-row { display: flex; align-items: center; gap: 2px; padding: 6px 10px 6px 18px; flex: none; border-bottom: 1px solid var(--line); }
 .doc-title { font-size: 13px; font-weight: 600; color: var(--ink-2); }
 
 /* ---------- pages ---------- */
@@ -563,6 +578,8 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .toolbar { container-type: inline-size; }
 @container (max-width: 860px) {
   .tool.wide .tool-label { display: none; }
+  .toolbar .tool.wide { padding: 0 6px; }
+  .toolbar .sep { margin: 0 1px; }
 }
 
 .scrap-tag { margin-left: 10px; flex: none; padding: 1px 7px; border-radius: 9px; background: rgb(var(--tint) / 6%); color: var(--muted); font-size: 11px; white-space: nowrap; }
@@ -578,6 +595,12 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 /* ---------- dialogue highlight (on screen only) ---------- */
 /* No padding or other size changes: lines must break exactly where they do without it. */
 .ProseMirror .dialogue { background: var(--dialogue); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+
+:root[data-dialogue=blue] { --dialogue: var(--dlg-blue); }
+:root[data-dialogue=teal] { --dialogue: var(--dlg-teal); }
+:root[data-dialogue=green] { --dialogue: var(--dlg-green); }
+:root[data-dialogue=rose] { --dialogue: var(--dlg-rose); }
+:root[data-dialogue=grey] { --dialogue: var(--dlg-grey); }
 
 /* ---------- Charcoal: the dark color scheme ---------- */
 :root[data-theme=charcoal] {
@@ -617,7 +640,12 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
   --mark: #75682d;
   --hit: #7d6a26;
   --hit-now: #a8741a;
-  --dialogue: #2f5c5e;
+  --dlg-lilac: #574e82;
+  --dlg-blue: #365880;
+  --dlg-teal: #2f5c5e;
+  --dlg-green: #43623f;
+  --dlg-rose: #75465c;
+  --dlg-grey: #625f69;
   --err-bg: #5d3f3f;
   --info-bg: #3c5444;
   --info-ink: #d5efdb;

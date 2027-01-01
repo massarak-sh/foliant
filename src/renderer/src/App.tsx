@@ -5,12 +5,14 @@ import { Welcome } from './components/Welcome'
 import { ProjectView } from './components/ProjectView'
 import { Icon } from './components/Icon'
 import { flushAll } from './flush'
+import { setTheme, useTheme } from './theme'
 
 export function App(): React.JSX.Element {
   const [projects, setProjects] = useState<OpenedProject[]>([])
   /** null = the Home tab */
   const [active, setActive] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const dark = useTheme() === 'charcoal'
   const projectsRef = useRef(projects)
   projectsRef.current = projects
 
@@ -117,6 +119,16 @@ export function App(): React.JSX.Element {
         ))}
         <button className="tab add" title="Open or create another project" onClick={() => setActive(null)}>
           +
+        </button>
+        <button
+          className="theme-switch"
+          onClick={() => setTheme(dark ? 'light' : 'charcoal')}
+          title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+          aria-label="Dark mode"
+          aria-pressed={dark}
+          data-testid="theme-switch"
+        >
+          <Icon name={dark ? 'sun' : 'moon'} />
         </button>
       </div>
       <div className="tab-body">

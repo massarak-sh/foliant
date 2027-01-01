@@ -8,7 +8,7 @@ import { api } from '../api'
 import { cleanError } from '../App'
 import { Binder, smartAdd } from './Binder'
 import { Editor, type EditorHandle, type SaveStatus } from './Editor'
-import { Toolbar } from './Toolbar'
+import { Toolbar, ZOOM_MAX, ZOOM_MIN } from './Toolbar'
 import { SnapshotsPanel, formatWhen } from './Snapshots'
 import { SettingsDialog, type SettingsTab } from './SettingsDialog'
 import { baseId } from '../../../shared/translation'
@@ -460,6 +460,18 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
 
   const openSearch = (): void => setSearchFocus((v) => v + 1)
 
+  const changeZoom = (z: number): void => {
+    setZoom(z)
+    setPref('foliant:zoom2', z)
+  }
+  /** To the next 10%; from "Fit width" it starts at the size the page has now. */
+  const stepZoom = (dir: 1 | -1): void => {
+    const shown = centerRef.current?.querySelector<HTMLElement>('.pages-zoom')
+    const pct = Math.round((zoom || Number(shown?.style.zoom) || 1) * 100)
+    const next = dir > 0 ? Math.floor(pct / 10) * 10 + 10 : Math.ceil(pct / 10) * 10 - 10
+    changeZoom(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next / 100)))
+  }
+
   // Keyboard shortcuts (only for the visible project).
   useEffect(() => {
     if (!visible) return
@@ -473,6 +485,12 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
         addComment()
       } else if (e.altKey) {
         return
+      } else if (e.key === '+' || e.key === '=' || e.key === '-') {
+        e.preventDefault()
+        stepZoom(e.key === '-' ? -1 : 1)
+      } else if (e.key === '0') {
+        e.preventDefault()
+        changeZoom(0)
       } else if (e.key === '5') {
         e.preventDefault()
         void takeSnapshot()
@@ -661,7 +679,7 @@ export function ProjectView({ project, visible, onTitle, onOpenProject }: Props)
             </button>
           </div>
         )}
-        <Toolbar editor={editor} zoom={zoom} onZoom={(z) => { setZoom(z); setPref('foliant:zoom2', z) }} onComment={addComment} />
+        <Toolbar editor={editor} zoom={zoom} onZoom={changeZoom} onZoomStep={stepZoom} onComment={addComment} />
         <div className="doc-title-row">
           <span className="doc-title" data-testid="doc-title">
             {item?.title ?? ''}

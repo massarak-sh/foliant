@@ -13,10 +13,24 @@ export const getTheme = (): Theme => {
   }
 }
 
+/** Colors for the dialogue highlight; the shades for each scheme are in app.css. */
+export const DIALOGUE_COLORS = ['lilac', 'blue', 'teal', 'green', 'rose', 'grey'] as const
+export type DialogueColor = (typeof DIALOGUE_COLORS)[number]
+const DIALOGUE_KEY = 'foliant:dialogueColor'
+
+export const getDialogueColor = (): DialogueColor => {
+  try {
+    return DIALOGUE_COLORS.find((c) => c === localStorage.getItem(DIALOGUE_KEY)) ?? 'lilac'
+  } catch {
+    return 'lilac'
+  }
+}
+
 const listeners = new Set<() => void>()
 
 function apply(): void {
   document.documentElement.dataset.theme = getTheme()
+  document.documentElement.dataset.dialogue = getDialogueColor()
   for (const l of listeners) l()
 }
 
@@ -25,7 +39,7 @@ export function startTheme(mainWindow: boolean): void {
   apply()
   if (mainWindow) void api().setDarkFrame(getTheme() === 'charcoal')
   // Another Foliant window changed it.
-  window.addEventListener('storage', (e) => e.key === KEY && apply())
+  window.addEventListener('storage', (e) => (e.key === KEY || e.key === DIALOGUE_KEY) && apply())
 }
 
 export function setTheme(t: Theme): void {
@@ -38,8 +52,18 @@ export function setTheme(t: Theme): void {
   void api().setDarkFrame(t === 'charcoal')
 }
 
-export const useTheme = (): Theme =>
-  useSyncExternalStore((l) => {
-    listeners.add(l)
-    return () => listeners.delete(l)
-  }, getTheme)
+export function setDialogueColor(c: DialogueColor): void {
+  try {
+    localStorage.setItem(DIALOGUE_KEY, c)
+  } catch {
+    /* ignore */
+  }
+  apply()
+}
+
+const subscribe = (l: () => void): (() => void) => {
+  listeners.add(l)
+  return () => listeners.delete(l)
+}
+export const useTheme = (): Theme => useSyncExternalStore(subscribe, getTheme)
+export const useDialogueColor = (): DialogueColor => useSyncExternalStore(subscribe, getDialogueColor)
